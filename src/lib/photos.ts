@@ -1,10 +1,20 @@
-/**
- * Demo photos shipped in /public/demo. Add a file name here (without .jpg)
- * once the photo is placed at public/demo/<name>.jpg. Anything not listed
- * falls back to a clean placeholder, so missing photos never break a screen.
- */
-const AVAILABLE = new Set<string>([]);
+/** Photos shipped with the site, in public/food. Restaurants can upload their own, which are used first. */
 
-export function photo(name: string): string | null {
-  return AVAILABLE.has(name) ? `/demo/${name}.jpg` : null;
+/** Cover photo by cuisine, for restaurants that haven't uploaded one. First match wins. */
+const COVERS: [RegExp, string][] = [
+  [/biryani/i, "biryani"],
+  [/pizza/i, "pizza"],
+  [/burger|fast ?food/i, "burger"],
+  [/chinese/i, "chinese"],
+  [/healthy|salad/i, "healthy"],
+  [/chai|tea|snack/i, "chai"],
+  [/bbq|tikka|grill|kabab/i, "bbq"],
+  [/pakistani|desi|karahi|home/i, "home"],
+];
+
+/** `small` is for cards and lists. The full size is for the top of a restaurant's page. */
+export function coverOf(r: { cover_url: string | null; cuisine: string }, small = false): string | null {
+  if (r.cover_url) return r.cover_url;
+  const name = COVERS.find(([match]) => match.test(r.cuisine))?.[1];
+  return name ? `/food/cover-${name}${small ? "-small" : ""}.webp` : null;
 }

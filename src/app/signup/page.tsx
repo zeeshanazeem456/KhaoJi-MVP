@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { use, useState } from "react";
 import { Bike, Store, UtensilsCrossed } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { safePath } from "@/lib/format";
 import { AuthCard } from "../AuthCard";
 
 type SignupRole = "customer" | "restaurant" | "rider";
@@ -14,9 +15,11 @@ const ROLES = [
   { id: "rider" as const, label: "Deliver", hint: "Earn per trip plus bonuses", icon: Bike },
 ];
 
-export default function SignupPage() {
+export default function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string; as?: string }> }) {
   const router = useRouter();
-  const [role, setRole] = useState<SignupRole>("customer");
+  const params = use(searchParams);
+  const next = safePath(params.next);
+  const [role, setRole] = useState<SignupRole>(ROLES.find((r) => r.id === params.as)?.id ?? "customer");
   const [form, setForm] = useState({ full_name: "", phone: "", email: "", password: "", restaurant_name: "", cuisine: "" });
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
@@ -46,7 +49,7 @@ export default function SignupPage() {
       // Email confirmation is switched on in Supabase
       return setInfo("Check your email to confirm your account, then log in.");
     }
-    router.replace("/");
+    router.replace(role === "customer" ? next : "/");
     router.refresh();
   }
 
@@ -109,14 +112,14 @@ export default function SignupPage() {
             </p>
           )}
           {error && <p role="alert" className="rounded-xl bg-red-light px-3 py-2 text-sm text-red">{error}</p>}
-          <button type="submit" className="btn-primary w-full" disabled={busy}>
+          <button type="submit" className="btn-primary min-h-[54px] w-full text-base" disabled={busy}>
             {busy ? "Creating…" : "Create account"}
           </button>
         </form>
       )}
       <p className="mt-5 text-center text-ink-muted">
         Already have an account?{" "}
-        <Link href="/login" className="font-semibold text-red underline-offset-4 hover:underline">
+        <Link href={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} className="font-semibold text-red underline-offset-4 hover:underline">
           Log in
         </Link>
       </p>

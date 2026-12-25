@@ -27,6 +27,8 @@ export default function DashboardPage() {
   const gmv = delivered.reduce((s, o) => s + o.total, 0);
   const commission = delivered.reduce((s, o) => s + o.commission_amount, 0);
   const fees = delivered.reduce((s, o) => s + o.delivery_fee, 0);
+  const platform = delivered.reduce((s, o) => s + o.platform_fee, 0);
+  const discounts = delivered.reduce((s, o) => s + o.discount, 0);
   const times = delivered
     .filter((o) => o.delivered_at)
     .map((o) => (new Date(o.delivered_at!).getTime() - new Date(o.created_at).getTime()) / 60000);
@@ -58,7 +60,7 @@ export default function DashboardPage() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile label="Delivered today" value={String(todayDelivered.length)} tone="haldi" />
         <StatTile label="Order value (GMV)" value={pkr(gmv)} hint={`${delivered.length} delivered orders`} />
-        <StatTile label="KhaoJi revenue" value={pkr(commission + fees)} hint={`${pkr(commission)} commission + ${pkr(fees)} delivery fees`} />
+        <StatTile label="KhaoJi revenue" value={pkr(commission + fees + platform - discounts)} hint={`${pkr(commission)} commission + ${pkr(fees)} delivery + ${pkr(platform)} platform${discounts ? ` − ${pkr(discounts)} promos` : ""}`} />
         <StatTile label="Avg. delivery time" value={avgTime ? `${avgTime} min` : "—"} hint="Order placed → delivered" />
         <StatTile label="Cash on delivery" value={delivered.length ? `${Math.round((cod / delivered.length) * 100)}%` : "—"} hint="Share of delivered orders" />
         <StatTile label="Rejected / cancelled" value={String(failed)} hint={orders.length ? `${Math.round((failed / orders.length) * 100)}% of all orders` : undefined} />
@@ -81,7 +83,7 @@ export default function DashboardPage() {
                 <td className="p-3 font-semibold">{d.label}</td>
                 <td className="p-3">
                   <div className="flex items-center gap-2">
-                    <div className="h-2 rounded-full bg-brand" style={{ width: `${(d.orders / maxOrders) * 100}%`, minWidth: d.orders ? 4 : 0 }} />
+                    <div className="h-2 rounded-full bg-red" style={{ width: `${(d.orders / maxOrders) * 100}%`, minWidth: d.orders ? 4 : 0 }} />
                     <span className="text-xs text-ink-muted">{d.orders}</span>
                   </div>
                 </td>

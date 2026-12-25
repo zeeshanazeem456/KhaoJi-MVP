@@ -50,7 +50,7 @@ export default function RestaurantEarningsPage() {
     <div>
       <h1 className="mb-1 font-bold leading-tight text-2xl sm:text-3xl">Earnings</h1>
       <p className="mb-5 text-sm text-ink-muted">
-        Your KhaoJi commission is <b className="text-brand">{restaurant.commission_rate}%</b>. Payouts are weekly.
+        Your KhaoJi commission is <b className="text-red">{restaurant.commission_rate}%</b>. Payouts are weekly.
       </p>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

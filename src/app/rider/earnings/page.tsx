@@ -53,7 +53,7 @@ export default function RiderEarningsPage() {
           </p>
           <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-mist">
             <div
-              className="h-full rounded-full bg-brand"
+              className="h-full rounded-full bg-red"
               style={{ width: `${Math.min(100, (todays.length / settings.daily_target) * 100)}%` }}
             />
           </div>

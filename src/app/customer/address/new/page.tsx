@@ -1,13 +1,14 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Crosshair, LoaderCircle } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { errMsg } from "@/lib/format";
-import { PageHeader } from "@/components/AppShell";
 import { useAddresses } from "@/components/Addresses";
 import { useToast } from "@/components/Toast";
+import { Page } from "@/components/customer/Page";
+import { safePath } from "@/lib/format";
 
 const PinPicker = dynamic(() => import("@/components/Map").then((m) => m.PinPicker), {
   ssr: false,
@@ -19,15 +20,20 @@ const LABELS = ["Home", "Hostel", "Work", "Other"];
 function NewAddress() {
   const router = useRouter();
   const params = useSearchParams();
-  const returnTo = params.get("return") || "/customer";
+  const returnTo = safePath(params.get("return"));
   const toast = useToast();
-  const { reload, select } = useAddresses();
+  const { reload, select, draft, setDraft } = useAddresses();
   const [label, setLabel] = useState("Home");
   const [address, setAddress] = useState("");
   const [details, setDetails] = useState("");
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // Start with what they typed on the home page
+  useEffect(() => {
+    if (draft) setAddress((a) => a || draft);
+  }, [draft]);
 
   function locate() {
     if (!("geolocation" in navigator)) return toast("Your browser can't share location. Tap the map instead.", "error");
@@ -60,14 +66,14 @@ function NewAddress() {
     if (error) return toast(errMsg(error), "error");
     await reload();
     select(data.id);
+    setDraft("");
     toast("Address saved");
     router.push(returnTo);
   }
 
   return (
-    <form onSubmit={save} className="mx-auto max-w-xl space-y-5">
-      <PageHeader title="New address" back={returnTo} />
-
+    <Page title="New Address" back={returnTo} narrow>
+      <form onSubmit={save} className="space-y-5">
       <div role="radiogroup" aria-label="Address label" className="flex gap-2">
         {LABELS.map((l) => (
           <button
@@ -111,7 +117,8 @@ function NewAddress() {
       <button type="submit" className="btn-primary w-full min-h-[50px]" disabled={busy}>
         {busy ? "Saving…" : "Save address"}
       </button>
-    </form>
+      </form>
+    </Page>
   );
 }
 

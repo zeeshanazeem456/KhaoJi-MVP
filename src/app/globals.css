@@ -4,32 +4,39 @@
 
 :root { color-scheme: light; }
 html { -webkit-tap-highlight-color: transparent; }
-body { @apply bg-white font-sans text-ink antialiased; font-size: 15px; line-height: 1.5; }
-:focus-visible { outline: 2px solid #E31B23; outline-offset: 2px; }
+body { @apply bg-white font-sans text-ink antialiased; font-size: 15px; line-height: 1.45; }
+:focus-visible { outline: 2px solid #D90A1E; outline-offset: 2px; }
 
 @layer components {
-  .btn { @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 text-[15px] font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn { @apply inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-5 text-[15px] font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-primary { @apply btn bg-red text-white hover:bg-red-dark; }
   .btn-secondary { @apply btn border border-line bg-white text-ink hover:bg-mist; }
   .btn-outline { @apply btn border border-red bg-white text-red hover:bg-red-soft; }
   .btn-danger { @apply btn border border-red/30 bg-white text-red hover:bg-red-soft; }
   .btn-ok { @apply btn bg-ok text-white hover:brightness-95; }
   .btn-sm { @apply min-h-[36px] rounded-lg px-3.5 text-sm; }
+  .icon-btn { @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:bg-mist; }
   .card { @apply rounded-2xl bg-white shadow-card; }
   .panel { @apply rounded-2xl border border-line bg-white; }
-  .input { @apply min-h-[46px] w-full rounded-xl border border-line bg-mist px-4 text-[15px] outline-none transition placeholder:text-ink-faint focus:border-red focus:bg-white; }
+  .input { @apply min-h-[48px] w-full rounded-xl border border-transparent bg-mist px-4 text-[15px] outline-none transition placeholder:text-ink-faint focus:border-red focus:bg-white; }
   .label { @apply mb-1.5 block text-sm font-medium text-ink; }
   .chip { @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold; }
   .h1 { @apply text-[22px] font-bold leading-tight; }
   .h2 { @apply text-lg font-bold leading-snug; }
   .muted { @apply text-ink-muted; }
+  .site { @apply mx-auto w-full max-w-site px-4 md:px-6; }
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
 }
+
+/* Splash: shown once per visit on phones, then fades away on its own (no JavaScript needed) */
+.splash { animation: splash-out .45s ease-in 2.1s forwards; }
+html[data-splash="seen"] .splash { display: none; }
+@keyframes splash-out { to { opacity: 0; visibility: hidden; } }
 
 /* Leaflet: our pins are plain divs */
 .leaflet-div-icon.kj-pin { background: transparent; border: 0; }

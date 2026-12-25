@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/poppins/400.css";
-import "@fontsource/poppins/500.css";
-import "@fontsource/poppins/600.css";
-import "@fontsource/poppins/700.css";
+import "@fontsource/google-sans/latin-400.css";
+import "@fontsource/google-sans/latin-500.css";
+import "@fontsource/google-sans/latin-600.css";
+import "@fontsource/google-sans/latin-700.css";
 import "./globals.css";
 import { ToastProvider } from "@/components/Toast";
 import { RegisterSW } from "@/components/RegisterSW";
@@ -16,15 +16,20 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#E31B23",
+  themeColor: "#D90A1E",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
+
+/** Runs before the first paint, so the splash only shows once per visit. */
+const SPLASH_ONCE = `try{var s=sessionStorage;if(s.getItem("khaoji-splash"))document.documentElement.dataset.splash="seen";else s.setItem("khaoji-splash","1")}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: SPLASH_ONCE }} />
         <ToastProvider>{children}</ToastProvider>
         <RegisterSW />
       </body>

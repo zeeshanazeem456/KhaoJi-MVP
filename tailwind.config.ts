@@ -1,27 +1,35 @@
 import type { Config } from "tailwindcss";
 
-/** KhaoJi v2 tokens — clean red & white, photo-led (matches the team mockup). */
+/** KhaoJi colours and sizes, taken from the team design: red, white and near-black, photo-led. */
 export default {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        red: { DEFAULT: "#E31B23", dark: "#BE141B", light: "#FDECEC", soft: "#FFF5F5" },
-        ink: { DEFAULT: "#1B1B1F", muted: "#6E6E76", faint: "#A3A3AA" },
-        line: "#EDEDF0",
-        mist: "#F6F6F8",
-        star: "#F5A623",
+        red: { DEFAULT: "#D90A1E", dark: "#B00718", deep: "#8F0E19", light: "#FDE8EA", soft: "#FEF3F4" },
+        ink: { DEFAULT: "#17171A", muted: "#606068", faint: "#8A8A92" },
+        line: "#ECECEE",
+        mist: "#F5F5F5",
+        cream: "#FBF8F4",
+        star: "#FF5A1F",
         ok: { DEFAULT: "#1E9E5A", light: "#E6F6EE" },
         info: { DEFAULT: "#2563EB", light: "#EAF1FE" },
         warn: { DEFAULT: "#B26B00", light: "#FFF4E0" },
       },
       fontFamily: {
-        sans: ["Poppins", "system-ui", "sans-serif"],
+        sans: ['"Google Sans"', "system-ui", "sans-serif"],
       },
+      maxWidth: { site: "1240px" },
       boxShadow: {
-        card: "0 1px 2px rgba(27,27,31,.04), 0 4px 16px rgba(27,27,31,.06)",
-        lift: "0 8px 28px rgba(227,27,35,.28)",
+        card: "0 1px 2px rgba(23,23,26,.04), 0 6px 20px rgba(23,23,26,.07)",
+        lift: "0 8px 24px rgba(217,10,30,.26)",
+        sheet: "0 -8px 30px rgba(23,23,26,.10)",
       },
+      keyframes: {
+        rise: { from: { transform: "translateY(24px)", opacity: "0" }, to: { transform: "none", opacity: "1" } },
+        fill: { from: { transform: "scaleX(0)" }, to: { transform: "scaleX(1)" } },
+      },
+      animation: { rise: "rise .22s ease-out" },
     },
   },
   plugins: [],

@@ -3,64 +3,80 @@ import "leaflet/dist/leaflet.css";
 import { useEffect, useRef } from "react";
 import type * as L from "leaflet";
 
-export type MapPoint = { lat: number; lng: number; kind: "restaurant" | "home"; label: string };
+type PinKind = "restaurant" | "home" | "rider";
+export type MapPoint = { lat: number; lng: number; kind: PinKind; label: string };
 
 export const ISLAMABAD = { lat: 33.6844, lng: 73.0479 };
+const RED = "#D90A1E";
 
 const TILES = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
 
-const GLYPH = {
-  // lucide "store" and "house" paths, drawn in white on the pin
-  restaurant:
-    '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M2 7h20"/>',
+const GLYPH: Record<PinKind, string> = {
+  // lucide "utensils", "house" and "bike", drawn in red inside the white circle
+  restaurant: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
   home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  rider: '<circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/>',
 };
 
-function pinHtml(kind: MapPoint["kind"]) {
-  const fill = kind === "restaurant" ? "#E31B23" : "#1B1B1F";
-  return `<svg width="36" height="46" viewBox="0 0 36 46" xmlns="http://www.w3.org/2000/svg">
-    <path d="M18 45s15-14.2 15-27A15 15 0 0 0 3 18c0 12.8 15 27 15 27z" fill="${fill}" stroke="#fff" stroke-width="2.5"/>
-    <g transform="translate(9 8) scale(.75)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${GLYPH[kind]}</g>
+const pinHtml = (kind: PinKind) => `<svg width="40" height="50" viewBox="0 0 40 50" xmlns="http://www.w3.org/2000/svg" style="filter:drop-shadow(0 3px 4px rgba(23,23,26,.28))">
+    <path d="M20 49s17-16.5 17-30A17 17 0 0 0 3 19c0 13.5 17 30 17 30z" fill="${RED}"/>
+    <circle cx="20" cy="19" r="11" fill="#fff"/>
+    <g transform="translate(13.4 12.4) scale(.55)" fill="none" stroke="${RED}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${GLYPH[kind]}</g>
   </svg>`;
-}
 
-async function loadLeaflet() {
-  return (await import("leaflet")).default;
-}
+const loadLeaflet = async () => (await import("leaflet")).default;
 
-function makeIcon(Lf: typeof L, kind: MapPoint["kind"]) {
-  return Lf.divIcon({ className: "kj-pin", html: pinHtml(kind), iconSize: [36, 46], iconAnchor: [18, 45] });
-}
+const makeIcon = (Lf: typeof L, kind: PinKind) => Lf.divIcon({ className: "kj-pin", html: pinHtml(kind), iconSize: [40, 50], iconAnchor: [20, 49] });
 
-/** Read-only map with restaurant and delivery pins, joined by a dashed line. */
+/** Read-only map. Points are joined by a red line in the order given: restaurant, rider, home. */
 export function RouteMap({ points, className = "h-56" }: { points: MapPoint[]; className?: string }) {
   const el = useRef<HTMLDivElement>(null);
-  const key = points.map((p) => `${p.lat},${p.lng}`).join("|");
+  const map = useRef<L.Map | null>(null);
+  const drawn = useRef<L.LayerGroup | null>(null);
+  const key = points.map((p) => `${p.kind}:${p.lat},${p.lng}`).join("|");
+  const kinds = points.map((p) => p.kind).join();
+  const framed = useRef("");
 
+  // Redraws the pins when one moves. The view only jumps when a pin appears or leaves.
   useEffect(() => {
-    let map: L.Map | undefined;
     let cancelled = false;
     loadLeaflet().then((Lf) => {
       if (cancelled || !el.current || points.length === 0) return;
-      map = Lf.map(el.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
-      Lf.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(map);
-      points.forEach((p) => Lf.marker([p.lat, p.lng], { icon: makeIcon(Lf, p.kind), title: p.label, alt: p.label }).addTo(map!));
-      if (points.length > 1) {
-        Lf.polyline(points.map((p) => [p.lat, p.lng] as [number, number]), { color: "#E31B23", weight: 3, dashArray: "6 8" }).addTo(map);
-        map.fitBounds(Lf.latLngBounds(points.map((p) => [p.lat, p.lng] as [number, number])), { padding: [48, 48] });
-      } else {
-        map.setView([points[0].lat, points[0].lng], 15);
+      if (!map.current) {
+        map.current = Lf.map(el.current, { zoomControl: false, scrollWheelZoom: false });
+        Lf.tileLayer(TILES, { attribution: ATTRIBUTION, maxZoom: 19 }).addTo(map.current);
+        drawn.current = Lf.layerGroup().addTo(map.current);
+      }
+      const layer = drawn.current!.clearLayers();
+      const path = points.map((p) => [p.lat, p.lng] as [number, number]);
+      if (path.length > 1) Lf.polyline(path, { color: RED, weight: 3.5 }).addTo(layer);
+      points.forEach((p) => {
+        Lf.circleMarker([p.lat, p.lng], { radius: 5, color: "#fff", weight: 2, fillColor: RED, fillOpacity: 1 }).addTo(layer);
+        Lf.marker([p.lat, p.lng], { icon: makeIcon(Lf, p.kind), title: p.label, alt: p.label }).addTo(layer);
+      });
+      if (framed.current !== kinds) {
+        framed.current = kinds;
+        if (path.length > 1) map.current.fitBounds(Lf.latLngBounds(path), { paddingTopLeft: [44, 64], paddingBottomRight: [44, 28] });
+        else map.current.setView(path[0], 15);
       }
     });
     return () => {
       cancelled = true;
-      map?.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  return <div ref={el} className={`z-0 overflow-hidden rounded-2xl bg-mist ${className}`} aria-label="Map showing the restaurant and delivery location" role="img" />;
+  useEffect(
+    () => () => {
+      map.current?.remove();
+      map.current = null;
+      framed.current = "";
+    },
+    []
+  );
+
+  return <div ref={el} className={`isolate z-0 overflow-hidden rounded-2xl bg-[#EEF0EC] ${className}`} aria-label={`Map: ${points.map((p) => p.label).join(", ")}`} role="img" />;
 }
 
 /** Map where the user taps or drags a pin to mark a location. */
@@ -72,7 +88,7 @@ export function PinPicker({
 }: {
   value: { lat: number; lng: number } | null;
   onChange: (v: { lat: number; lng: number }) => void;
-  kind?: MapPoint["kind"];
+  kind?: PinKind;
   className?: string;
 }) {
   const el = useRef<HTMLDivElement>(null);
@@ -117,5 +133,5 @@ export function PinPicker({
     }
   }, [value]);
 
-  return <div ref={el} className={`z-0 overflow-hidden rounded-2xl bg-mist ${className}`} aria-label="Map: tap to place the pin on your location" />;
+  return <div ref={el} className={`isolate z-0 overflow-hidden rounded-2xl bg-mist ${className}`} aria-label="Map: tap to place the pin on your location" />;
 }

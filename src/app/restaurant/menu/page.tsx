@@ -1,17 +1,19 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pencil, Plus, Trash2, UtensilsCrossed } from "lucide-react";
+import { Pencil, Plus, Star, Trash2, UtensilsCrossed } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { MenuItem } from "@/lib/types";
 import { errMsg, pkr } from "@/lib/format";
 import { cuisineIcon } from "@/lib/categories";
+import { coverOf } from "@/lib/photos";
 import { uploadRestaurantImage } from "@/lib/upload";
 import { useMyRestaurant } from "@/hooks/useMyRestaurant";
 import { useToast } from "@/components/Toast";
 import { Empty } from "@/components/Empty";
 import { FoodImage } from "@/components/FoodImage";
 import { PhotoButton } from "@/components/PhotoButton";
+import { RestaurantLogo } from "@/components/RestaurantLogo";
 
 const PinPicker = dynamic(() => import("@/components/Map").then((m) => m.PinPicker), {
   ssr: false,
@@ -26,7 +28,7 @@ export default function MenuManagementPage() {
   const { restaurant, setRestaurant } = useMyRestaurant();
   const [items, setItems] = useState<MenuItem[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [info, setInfo] = useState({ description: "", est_delivery_mins: 30, cuisine: "", address: "" });
+  const [info, setInfo] = useState({ description: "", est_delivery_mins: 30, min_order: 0, cuisine: "", address: "" });
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
 
   const load = useCallback(async () => {
@@ -42,7 +44,7 @@ export default function MenuManagementPage() {
 
   useEffect(() => {
     if (!restaurant) return;
-    setInfo({ description: restaurant.description, est_delivery_mins: restaurant.est_delivery_mins, cuisine: restaurant.cuisine, address: restaurant.address ?? "" });
+    setInfo({ description: restaurant.description, est_delivery_mins: restaurant.est_delivery_mins, min_order: restaurant.min_order, cuisine: restaurant.cuisine, address: restaurant.address ?? "" });
     setPin(restaurant.lat != null && restaurant.lng != null ? { lat: restaurant.lat, lng: restaurant.lng } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurant?.id]);
@@ -67,10 +69,11 @@ export default function MenuManagementPage() {
     load();
   }
 
-  async function toggle(item: MenuItem) {
-    const { error } = await supabaseBrowser().from("menu_items").update({ is_available: !item.is_available }).eq("id", item.id);
+  async function toggle(item: MenuItem, field: "is_available" | "is_popular") {
+    const patch = { [field]: !item[field] };
+    const { error } = await supabaseBrowser().from("menu_items").update(patch).eq("id", item.id);
     if (error) return toast(errMsg(error), "error");
-    setItems(items.map((i) => (i.id === item.id ? { ...i, is_available: !i.is_available } : i)));
+    setItems(items.map((i) => (i.id === item.id ? { ...i, ...patch } : i)));
   }
 
   async function remove(item: MenuItem) {
@@ -151,7 +154,7 @@ export default function MenuManagementPage() {
                 <input id="item-desc" className="input" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
               </div>
             </div>
-            <p className="text-xs text-ink-muted">Save the item, then tap its picture to add a photo.</p>
+            <p className="text-xs text-ink-muted">Save the item, then tap its picture to add a photo, or its star to show it under Popular.</p>
             <div className="flex gap-2">
               <button className="btn-primary" onClick={saveItem}>Save item</button>
               <button className="btn-secondary" onClick={() => setDraft(null)}>Cancel</button>
@@ -171,25 +174,30 @@ export default function MenuManagementPage() {
                     <PhotoButton label={`Change photo of ${item.name}`} onFile={(f) => itemPhoto(item, f)}>
                       <FoodImage src={item.image_url} alt={item.name} icon={Icon} className="h-16 w-16" iconSize={20} />
                     </PhotoButton>
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-[60%] flex-1 sm:min-w-0">
                       <p className={`font-semibold ${item.is_available ? "" : "text-ink-muted line-through"}`}>{item.name}</p>
                       <p className="text-sm text-red tabular-nums">{pkr(item.price)}</p>
                       {item.description && <p className="truncate text-xs text-ink-muted">{item.description}</p>}
                     </div>
-                    <button
-                      onClick={() => toggle(item)}
-                      role="switch"
-                      aria-checked={item.is_available}
-                      className={`chip min-h-[30px] px-3 ${item.is_available ? "bg-ok-light text-ok" : "bg-mist text-ink-muted"}`}
-                    >
-                      {item.is_available ? "Available" : "Sold out"}
-                    </button>
-                    <button aria-label={`Edit ${item.name}`} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-mist" onClick={() => setDraft({ id: item.id, name: item.name, description: item.description, category: item.category, price: String(item.price) })}>
-                      <Pencil size={16} aria-hidden />
-                    </button>
-                    <button aria-label={`Delete ${item.name}`} className="flex h-9 w-9 items-center justify-center rounded-full text-red hover:bg-red-soft" onClick={() => remove(item)}>
-                      <Trash2 size={16} aria-hidden />
-                    </button>
+                    <div className="ml-auto flex items-center gap-2">
+                      <button
+                        onClick={() => toggle(item, "is_available")}
+                        role="switch"
+                        aria-checked={item.is_available}
+                        className={`chip min-h-[30px] px-3 ${item.is_available ? "bg-ok-light text-ok" : "bg-mist text-ink-muted"}`}
+                      >
+                        {item.is_available ? "Available" : "Sold out"}
+                      </button>
+                      <button aria-label={`Show ${item.name} under Popular`} aria-pressed={item.is_popular} title="Show under Popular" className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-mist" onClick={() => toggle(item, "is_popular")}>
+                        <Star size={17} className={item.is_popular ? "text-star" : "text-ink-faint"} fill={item.is_popular ? "currentColor" : "none"} aria-hidden />
+                      </button>
+                      <button aria-label={`Edit ${item.name}`} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-mist" onClick={() => setDraft({ id: item.id, name: item.name, description: item.description, category: item.category, price: String(item.price) })}>
+                        <Pencil size={16} aria-hidden />
+                      </button>
+                      <button aria-label={`Delete ${item.name}`} className="flex h-9 w-9 items-center justify-center rounded-full text-red hover:bg-red-soft" onClick={() => remove(item)}>
+                        <Trash2 size={16} aria-hidden />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -202,10 +210,10 @@ export default function MenuManagementPage() {
         <h2 className="h2">Restaurant profile</h2>
         <div className="relative">
           <PhotoButton label="Change cover photo" onFile={(f) => brandPhoto("cover", f)} className="block w-full">
-            <FoodImage src={restaurant.cover_url} alt="Cover photo" icon={Icon} className="h-32 w-full" />
+            <FoodImage src={coverOf(restaurant)} alt="Cover photo" icon={Icon} className="h-32 w-full" />
           </PhotoButton>
           <PhotoButton label="Change logo" onFile={(f) => brandPhoto("logo", f)} className="absolute -bottom-6 left-4">
-            <FoodImage src={restaurant.logo_url} alt="Logo" icon={Icon} className="h-16 w-16 border-4 border-white" rounded="rounded-full" iconSize={22} />
+            <RestaurantLogo name={restaurant.name} src={restaurant.logo_url} size={72} />
           </PhotoButton>
         </div>
         <p className="pt-5 text-xs text-ink-muted">Tap the cover or logo to upload. A wide food photo works best for the cover.</p>
@@ -218,9 +226,15 @@ export default function MenuManagementPage() {
           <label htmlFor="r-desc" className="label">Description</label>
           <textarea id="r-desc" className="input py-3" rows={2} value={info.description} onChange={(e) => setInfo({ ...info, description: e.target.value })} />
         </div>
-        <div>
-          <label htmlFor="r-time" className="label">Usual delivery time (minutes)</label>
-          <input id="r-time" className="input" type="number" min={5} value={info.est_delivery_mins} onChange={(e) => setInfo({ ...info, est_delivery_mins: parseInt(e.target.value || "0", 10) })} />
+        <div className="grid grid-cols-2 items-end gap-3">
+          <div>
+            <label htmlFor="r-time" className="label">Usual delivery time (min)</label>
+            <input id="r-time" className="input" type="number" min={5} value={info.est_delivery_mins} onChange={(e) => setInfo({ ...info, est_delivery_mins: parseInt(e.target.value || "0", 10) })} />
+          </div>
+          <div>
+            <label htmlFor="r-min" className="label">Minimum order (Rs)</label>
+            <input id="r-min" className="input" type="number" min={0} value={info.min_order} onChange={(e) => setInfo({ ...info, min_order: Math.max(0, parseInt(e.target.value || "0", 10)) })} />
+          </div>
         </div>
         <div>
           <label htmlFor="r-address" className="label">Pickup address</label>

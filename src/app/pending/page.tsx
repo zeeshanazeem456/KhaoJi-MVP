@@ -17,7 +17,7 @@ export default async function PendingPage() {
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 text-center">
-      <Logo size={32} />
+      <Logo size={48} />
       <span className="mt-8 flex h-16 w-16 items-center justify-center rounded-full bg-red-light text-red">
         <Icon size={28} aria-hidden />
       </span>

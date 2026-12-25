@@ -1,14 +1,28 @@
 "use client";
 import { Star } from "lucide-react";
 
-/** Read-only rating line: ★ 4.6 (12) — or "New" when nobody has rated yet. */
-export function Rating({ avg, count, className = "" }: { avg: number; count: number; className?: string }) {
-  if (!count) return <span className={`chip bg-red-light text-red ${className}`}>New</span>;
+/** Read-only rating line: ★ 4.8 (125), or ★ New when nobody has rated yet. */
+export function Rating({ avg, count, reviews = false, className = "" }: { avg: number; count: number; reviews?: boolean; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1 text-sm ${className}`}>
-      <Star size={14} className="fill-star text-star" aria-hidden />
-      <b className="font-semibold">{Number(avg).toFixed(1)}</b>
-      <span className="text-ink-muted">({count})</span>
+    <span className={`inline-flex items-center gap-1.5 text-sm ${className}`}>
+      <Star size={16} className="fill-star text-star" aria-hidden />
+      {count ? (
+        <span>
+          <span className="font-medium">{Number(avg).toFixed(1)}</span>{" "}
+          <span className="text-ink-muted">({count}{reviews && ` review${count === 1 ? "" : "s"}`})</span>
+        </span>
+      ) : (
+        <span className="font-medium">New</span>
+      )}
+    </span>
+  );
+}
+
+/** Five stars filled up to `value`. */
+export function StarRow({ value, size = 14 }: { value: number; size?: number }) {
+  return (
+    <span className="flex gap-0.5" role="img" aria-label={`${value} out of 5`}>
+      {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={size} className={n <= Math.round(value) ? "fill-star text-star" : "fill-line text-line"} aria-hidden />)}
     </span>
   );
 }

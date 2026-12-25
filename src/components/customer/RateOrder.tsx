@@ -42,7 +42,7 @@ export function RateOrder({ order, onDone }: { order: OrderFull; onDone: () => v
   }
 
   return (
-    <section className="rounded-2xl p-5 shadow-card">
+    <section className="rounded-3xl p-5 shadow-card">
       <h2 className="h2">How was your order?</h2>
       <p className="mt-0.5 text-sm text-ink-muted">Your rating helps other customers choose.</p>
       <div className="mt-4">

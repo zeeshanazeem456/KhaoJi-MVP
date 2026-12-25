@@ -21,6 +21,8 @@ export interface Profile {
   status: AccountStatus;
   hostel: string | null;
   is_online: boolean;
+  rating_avg: number;
+  rating_count: number;
   created_at: string;
 }
 
@@ -43,7 +45,11 @@ export interface Restaurant {
   lng: number | null;
   rating_avg: number;
   rating_count: number;
+  min_order: number;
 }
+
+/** The part of a restaurant anyone can see, logged in or not (matches RESTAURANT_SELECT). */
+export type PublicRestaurant = Omit<Restaurant, "owner_id" | "image_url" | "campus" | "commission_rate" | "is_active">;
 
 export interface MenuItem {
   id: string;
@@ -53,6 +59,7 @@ export interface MenuItem {
   category: string;
   price: number;
   is_available: boolean;
+  is_popular: boolean;
   image_url: string | null;
 }
 
@@ -88,6 +95,9 @@ export interface Order {
   status: OrderStatus;
   subtotal: number;
   delivery_fee: number;
+  platform_fee: number;
+  discount: number;
+  promo_code: string | null;
   total: number;
   commission_rate: number;
   commission_amount: number;
@@ -101,6 +111,10 @@ export interface Order {
   ready_at: string | null;
   picked_up_at: string | null;
   delivered_at: string | null;
+  /** Where the rider is, only while the order is out for delivery. */
+  rider_lat: number | null;
+  rider_lng: number | null;
+  rider_seen_at: string | null;
 }
 
 /** Order with the joined data most screens need. */
@@ -110,12 +124,14 @@ export interface OrderFull extends Order {
   drop_point?: Pick<DropPoint, "id" | "name"> | null;
   order_items?: OrderItem[];
   customer?: Pick<Profile, "full_name" | "phone"> | null;
-  rider?: Pick<Profile, "full_name" | "phone"> | null;
+  rider?: Pick<Profile, "full_name" | "phone" | "rating_avg" | "rating_count"> | null;
 }
 
 export interface AppSettings {
   id: number;
   delivery_fee: number;
+  platform_fee: number;
+  support_phone: string;
   rider_base_pay: number;
   peak_bonus: number;
   peak_start: string;
@@ -158,4 +174,17 @@ export interface Review {
   comment: string;
   reviewer_name: string;
   created_at: string;
+}
+
+export interface PromoCode {
+  code: string;
+  title: string;
+  kind: "flat" | "percent";
+  amount: number;
+  max_discount: number | null;
+  min_order: number;
+  first_order_only: boolean;
+  per_customer: number;
+  ends_at: string | null;
+  is_active: boolean;
 }

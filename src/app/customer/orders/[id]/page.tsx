@@ -1,40 +1,55 @@
 "use client";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback } from "react";
-import { Check, ChevronRight, MapPin, Phone } from "lucide-react";
+import { useCallback, useState } from "react";
+import { Bike, Check, ChefHat, Hourglass, MapPin, MessageCircleMore, Phone, ShoppingBag, type LucideIcon } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { OrderFull } from "@/lib/types";
-import { deliveryPlace, ORDER_SELECT, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, timeOf } from "@/lib/format";
+import { deliveryPlace, errMsg, FLOW, km, ORDER_SELECT, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, pkr, timeOf, whatsappUrl } from "@/lib/format";
+import { useFees } from "@/hooks/useFees";
 import { useLiveOrders } from "@/hooks/useLiveOrders";
 import { useOrderAction } from "@/hooks/useOrderAction";
+import { Empty } from "@/components/Empty";
 import { OrderItemsList } from "@/components/OrderItemsList";
-import { PageHeader } from "@/components/AppShell";
+import { RiderAvatar } from "@/components/RiderAvatar";
+import { Sheet } from "@/components/Sheet";
+import { Rating } from "@/components/Stars";
+import { useToast } from "@/components/Toast";
+import { Page } from "@/components/customer/Page";
 import { RateOrder } from "@/components/customer/RateOrder";
 import type { MapPoint } from "@/components/Map";
 
-const RouteMap = dynamic(() => import("@/components/Map").then((m) => m.RouteMap), {
-  ssr: false,
-  loading: () => <div className="h-56 animate-pulse rounded-2xl bg-mist" />,
-});
+const RouteMap = dynamic(() => import("@/components/Map").then((m) => m.RouteMap), { ssr: false, loading: () => <div className="h-[300px] animate-pulse bg-mist md:h-full" /> });
 
-type Step = { label: string; time: string; state: "done" | "now" | "todo" };
+type Step = { label: string; time: string; state: "done" | "now" | "todo"; icon?: LucideIcon };
+
+const etaOf = (o: OrderFull) => new Date(new Date(o.created_at).getTime() + (o.restaurant?.est_delivery_mins ?? 30) * 60000);
 
 function steps(o: OrderFull): Step[] {
-  const order = ["placed", "accepted", "preparing", "ready", "picked_up", "delivered"];
-  const at = order.indexOf(o.status);
-  const eta = new Date(new Date(o.created_at).getTime() + (o.restaurant?.est_delivery_mins ?? 30) * 60000).toISOString();
-  const s = (from: number, upto: number) => (at > upto ? "done" : at >= from ? "now" : "todo") as Step["state"];
+  const at = FLOW.indexOf(o.status);
+  const state = (from: number, upto: number): Step["state"] => (at > upto ? "done" : at >= from ? "now" : "todo");
+  const delivered = o.status === "delivered";
   return [
-    { label: at === 0 ? "Waiting for the restaurant" : "Order confirmed", time: timeOf(o.accepted_at ?? o.created_at), state: at === 0 ? "now" : "done" },
-    { label: o.status === "ready" ? "Packed, rider on the way to pick up" : "Preparing your food", time: timeOf(o.ready_at), state: s(1, 3) },
-    { label: "Out for delivery", time: timeOf(o.picked_up_at), state: s(4, 4) },
-    { label: o.status === "delivered" ? "Delivered" : "Almost there", time: o.delivered_at ? timeOf(o.delivered_at) : `Est. ${timeOf(eta)}`, state: o.status === "delivered" ? "done" : "todo" },
+    { label: at === 0 ? "Waiting for the restaurant" : "Order Confirmed", time: timeOf(o.accepted_at ?? o.created_at), state: at === 0 ? "now" : "done", icon: Hourglass },
+    { label: o.status === "ready" ? "Packed, waiting for the rider" : "Preparing Your Food", time: timeOf(o.ready_at), state: state(1, 3), icon: o.status === "ready" ? ShoppingBag : ChefHat },
+    { label: "Out for Delivery", time: timeOf(o.picked_up_at), state: state(4, 4), icon: Bike },
+    { label: delivered ? "Delivered" : "Almost There", time: delivered ? timeOf(o.delivered_at) : `Est. ${timeOf(etaOf(o).toISOString())}`, state: delivered ? "done" : "todo" },
   ];
+}
+
+/** "5 min away": from the rider's position when we have it, otherwise from the usual delivery time. */
+function minutesAway(o: OrderFull) {
+  const left = km({ lat: o.rider_lat, lng: o.rider_lng }, { lat: o.delivery_lat, lng: o.delivery_lng });
+  // About 25 km/h through city streets, which run longer than a straight line
+  const mins = left != null ? Math.ceil((left * 1.3 * 60) / 25) : Math.round((etaOf(o).getTime() - Date.now()) / 60000);
+  return mins >= 1 ? `${left == null ? "About " : ""}${mins} min away` : "Arriving any minute";
 }
 
 export default function TrackOrderPage() {
   const { id } = useParams<{ id: string }>();
+  const toast = useToast();
+  const [help, setHelp] = useState(false);
   const load = useCallback(async () => {
     const { data } = await supabaseBrowser().from("orders").select(ORDER_SELECT).eq("id", id);
     return (data as OrderFull[]) ?? [];
@@ -43,93 +58,152 @@ export default function TrackOrderPage() {
   const { run, busy } = useOrderAction(refresh);
   const o = orders[0];
 
-  if (loading) return <div className="h-64 animate-pulse rounded-2xl bg-mist" aria-label="Loading order" />;
-  if (!o) return <p className="text-ink-muted">We couldn&apos;t find this order.</p>;
+  if (loading || !o)
+    return (
+      <Page title="Order Tracking" back="/customer/orders">
+        {loading ? <div className="h-64 animate-pulse rounded-2xl bg-mist" role="status" aria-label="Loading order" /> : <Empty title="We couldn't find this order" action={<Link href="/customer/orders" className="btn-primary">My orders</Link>} />}
+      </Page>
+    );
 
+  const unpaid = o.status === "pending_payment";
   const closed = o.status === "rejected" || o.status === "cancelled";
+  const live = !closed && !unpaid;
+  const showMap = live && o.status !== "delivered";
   const points: MapPoint[] = [];
   if (o.restaurant?.lat != null && o.restaurant?.lng != null) points.push({ lat: o.restaurant.lat, lng: o.restaurant.lng, kind: "restaurant", label: o.restaurant.name });
-  if (o.delivery_lat != null && o.delivery_lng != null) points.push({ lat: o.delivery_lat, lng: o.delivery_lng, kind: "home", label: "Delivery address" });
+  if (o.rider_lat != null && o.rider_lng != null) points.push({ lat: o.rider_lat, lng: o.rider_lng, kind: "rider", label: "Your rider" });
+  if (o.delivery_lat != null && o.delivery_lng != null) points.push({ lat: o.delivery_lat, lng: o.delivery_lng, kind: "home", label: "Your address" });
 
+  async function dropUnpaid() {
+    const { error } = await supabaseBrowser().rpc("cancel_unpaid_order", { p_order_id: id });
+    if (error) return toast(errMsg(error), "error");
+    toast("Order cancelled");
+    refresh();
+  }
+
+  const round = "flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-red text-red transition hover:bg-red-soft";
   return (
-    <div className="mx-auto max-w-xl space-y-5">
-      <PageHeader title="Order tracking" back="/customer/orders" />
-
-      <p className="-mt-2 text-sm text-ink-muted">
-        Order #{o.order_no} from <b className="text-ink">{o.restaurant?.name}</b>
-      </p>
-
-      {closed ? (
-        <div className="rounded-2xl bg-red-light p-4 text-red">
-          <p className="font-semibold">{o.status === "rejected" ? "The restaurant couldn't take this order" : "This order was cancelled"}</p>
-          {o.reject_reason && <p className="text-sm">Reason: {o.reject_reason}</p>}
-          {o.payment_status === "refund_pending" && <p className="text-sm">Your payment will be refunded.</p>}
-        </div>
-      ) : (
-        <ol className="space-y-0" aria-label="Order progress">
-          {steps(o).map((s, i, all) => (
-            <li key={s.label} className="flex gap-3">
-              <div className="flex flex-col items-center">
-                <span
-                  className={`flex h-7 w-7 items-center justify-center rounded-full ${
-                    s.state === "done" ? "bg-red text-white" : s.state === "now" ? "border-[3px] border-red bg-white" : "border-2 border-line bg-white"
-                  }`}
-                >
-                  {s.state === "done" && <Check size={15} strokeWidth={3} aria-hidden />}
-                  {s.state === "now" && <span className="h-2.5 w-2.5 rounded-full bg-red" />}
-                </span>
-                {i < all.length - 1 && <span className={`w-0.5 flex-1 ${s.state === "done" ? "bg-red" : "bg-line"}`} style={{ minHeight: 26 }} />}
+    <Page title="Order Tracking" back="/customer/orders" right={<button onClick={() => setHelp(true)} className="px-1 py-2 font-semibold text-red">Help</button>}>
+      <div className="md:grid md:grid-cols-[minmax(0,420px)_1fr] md:gap-8">
+        <div className="contents md:block md:space-y-6">
+          {unpaid ? (
+            <div className="mb-5 rounded-2xl bg-warn-light p-5">
+              <p className="font-semibold text-warn">Waiting for your payment</p>
+              <p className="mt-1 text-sm text-ink-muted">The restaurant gets this order once {pkr(o.total)} is paid with {PAYMENT_LABEL[o.payment_method]}.</p>
+              <div className="mt-4 flex gap-2">
+                <Link href={`/customer/pay/${o.id}`} className="btn-primary flex-1">Pay now</Link>
+                <button onClick={dropUnpaid} className="btn-secondary">Cancel order</button>
               </div>
-              <div className="pb-4">
-                <p className={`text-sm ${s.state === "todo" ? "text-ink-muted" : "font-semibold"}`}>{s.label}</p>
-                {s.time && <p className="text-xs text-ink-muted">{s.time}</p>}
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {points.length > 0 && <RouteMap points={points} className="h-56" />}
-
-      <section className="space-y-4 rounded-2xl p-4 shadow-card">
-        {o.rider && !closed && (
-          <div>
-            <p className="mb-2 font-semibold">{o.status === "delivered" ? "Delivered by" : o.status === "picked_up" ? "Rider is on the way" : "Your rider"}</p>
-            <div className="flex items-center gap-3">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-red-light text-lg font-bold text-red">{o.rider.full_name.charAt(0)}</span>
-              <span className="flex-1 font-semibold">{o.rider.full_name}</span>
-              <a href={`tel:${o.rider.phone}`} aria-label={`Call ${o.rider.full_name}`} className="flex h-11 w-11 items-center justify-center rounded-full border border-red text-red hover:bg-red-soft">
-                <Phone size={18} aria-hidden />
-              </a>
             </div>
-          </div>
-        )}
-        <div className="flex items-start gap-3 border-t border-line pt-4 first:border-0 first:pt-0">
-          <MapPin size={20} className="mt-0.5 shrink-0 text-red" aria-hidden />
-          <div className="flex-1">
-            <p className="text-xs text-ink-muted">Delivering to</p>
-            <p className="font-semibold">{deliveryPlace(o)}</p>
-            {o.delivery_details && <p className="text-sm text-ink-muted">{o.delivery_details}</p>}
-          </div>
-          <ChevronRight size={18} className="mt-3 text-ink-faint" aria-hidden />
+          ) : closed ? (
+            <div className="mb-5 rounded-2xl bg-red-light p-5 text-red">
+              <p className="font-semibold">{o.status === "rejected" ? "The restaurant couldn't take this order" : "This order was cancelled"}</p>
+              {o.reject_reason && <p className="text-sm">Reason: {o.reject_reason}</p>}
+              {o.payment_status === "refund_pending" && <p className="text-sm">Your payment will be refunded.</p>}
+            </div>
+          ) : (
+            <ol aria-label="Order progress" className="mx-auto w-fit pb-3 pt-3 md:mx-0">
+              {steps(o).map((s, i, all) => (
+                <li key={s.label} aria-current={s.state === "now" ? "step" : undefined} className="flex gap-7">
+                  <div className="flex flex-col items-center">
+                    <span className={`flex h-11 w-11 items-center justify-center rounded-full ${s.state === "todo" ? "bg-mist" : "bg-red text-white"}`}>
+                      {s.state === "done" && <Check size={21} strokeWidth={2.6} aria-hidden />}
+                      {s.state === "now" && s.icon && <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-red"><s.icon size={16} strokeWidth={2.4} aria-hidden /></span>}
+                      {s.state === "todo" && <span className="h-6 w-6 rounded-full border-2 border-ink-muted bg-white" />}
+                    </span>
+                    {i < all.length - 1 && <span className={`min-h-[34px] w-0.5 flex-1 ${all[i + 1].state === "todo" ? "bg-line" : "bg-red"}`} />}
+                  </div>
+                  <div className="pb-5 pt-0.5">
+                    <p className={`text-base ${s.state === "now" ? "font-bold" : "text-ink-muted"}`}>{s.label}</p>
+                    {s.time && <p className="text-[15px] text-ink-muted">{s.time}</p>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {showMap && points.length > 0 && <RouteMap points={points} className="-mx-4 h-[330px] !rounded-t-3xl !rounded-b-none md:hidden" />}
+
+          <section className={`${showMap && points.length > 0 ? "relative z-10 -mt-7" : ""} -mx-4 rounded-t-[28px] bg-white px-5 pb-2 pt-6 shadow-sheet md:mx-0 md:mt-0 md:rounded-3xl md:p-6 md:shadow-card`}>
+            {o.rider && live && (
+              <div className="border-b border-line pb-5">
+                <h2 className="mb-3 text-[19px] font-bold">{o.status === "delivered" ? "Delivered by" : o.status === "picked_up" ? "Rider is on the way" : "Your rider"}</h2>
+                <div className="flex items-center gap-4">
+                  <RiderAvatar size={78} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[17px] font-bold">{o.rider.full_name}</p>
+                    <Rating avg={o.rider.rating_avg} count={o.rider.rating_count} />
+                    {o.status !== "delivered" && <p className="text-[15px] text-ink-muted">{o.status === "picked_up" ? minutesAway(o) : "Picking up your food"}</p>}
+                  </div>
+                  {o.rider.phone && o.status !== "delivered" && (
+                    <>
+                      <a href={`tel:${o.rider.phone}`} aria-label={`Call ${o.rider.full_name}`} className={round}><Phone size={21} fill="currentColor" strokeWidth={0} aria-hidden /></a>
+                      <a href={whatsappUrl(o.rider.phone)} target="_blank" rel="noreferrer" aria-label={`Message ${o.rider.full_name} on WhatsApp`} className={round}><MessageCircleMore size={22} aria-hidden /></a>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+            <div className={`flex items-start gap-3.5 ${o.rider && live ? "pt-5" : ""}`}>
+              <MapPin size={30} className="mt-1 shrink-0 text-red" fill="currentColor" stroke="white" strokeWidth={1.6} aria-hidden />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-ink-muted">Delivering to</p>
+                <p className="font-bold leading-snug">{deliveryPlace(o)}</p>
+                {o.delivery_details && <p className="text-sm text-ink-muted">{o.delivery_details}</p>}
+              </div>
+            </div>
+          </section>
+
+          {o.status === "delivered" && <div className="mt-6 md:mt-0"><RateOrder order={o} onDone={refresh} /></div>}
+
+          <section className="mt-5 rounded-3xl bg-[#F8F7F6] p-5 md:mt-0">
+            <h2 className="font-semibold">{o.restaurant?.name}</h2>
+            <p className="mb-3 text-sm text-ink-muted">Order #{o.order_no}. {PAYMENT_LABEL[o.payment_method]}, {PAYMENT_STATUS_LABEL[o.payment_status].toLowerCase()}.</p>
+            <OrderItemsList order={o} />
+          </section>
         </div>
-        <p className="border-t border-line pt-3 text-sm text-ink-muted">
-          {PAYMENT_LABEL[o.payment_method]}, {PAYMENT_STATUS_LABEL[o.payment_status].toLowerCase()}
-        </p>
-      </section>
 
-      {o.status === "delivered" && <RateOrder order={o} onDone={refresh} />}
+        {showMap && points.length > 0 && <div className="sticky top-[100px] hidden h-[620px] md:block"><RouteMap points={points} className="h-full !rounded-3xl" /></div>}
+      </div>
 
-      <section className="rounded-2xl p-4 shadow-card">
-        <h2 className="mb-3 font-semibold">Order summary</h2>
-        <OrderItemsList order={o} />
-      </section>
+      <HelpSheet open={help} onClose={() => setHelp(false)} order={o} busy={!!busy} onCancel={() => run(o.id, "cancel", {}, "Order cancelled")} />
+    </Page>
+  );
+}
 
-      {o.status === "placed" && (
-        <button className="btn-danger w-full" disabled={!!busy} onClick={() => run(o.id, "cancel", {}, "Order cancelled")}>
-          Cancel order
-        </button>
-      )}
-    </div>
+function HelpSheet({ open, onClose, order: o, busy, onCancel }: { open: boolean; onClose: () => void; order: OrderFull; busy: boolean; onCancel: () => Promise<boolean> }) {
+  const fees = useFees();
+  const over = ["delivered", "cancelled", "rejected"].includes(o.status);
+  const row = "flex min-h-[56px] items-center gap-3 rounded-xl border border-line px-4 font-semibold transition hover:bg-mist";
+  return (
+    <Sheet open={open} onClose={onClose} title={`Help with order #${o.order_no}`}>
+      <div className="space-y-2.5">
+        {o.rider?.phone && !over && (
+          <a href={`tel:${o.rider.phone}`} className={row}><Phone size={19} className="text-red" aria-hidden /> Call {o.rider.full_name.split(" ")[0]}, your rider</a>
+        )}
+        {fees?.support_phone && (
+          <a href={whatsappUrl(fees.support_phone)} target="_blank" rel="noreferrer" className={row}><MessageCircleMore size={19} className="text-red" aria-hidden /> Message KhaoJi on WhatsApp</a>
+        )}
+        {o.status === "placed" ? (
+          <button
+            className="btn-danger min-h-[52px] w-full"
+            disabled={busy}
+            onClick={async () => {
+              if (await onCancel()) onClose();
+            }}
+          >
+            Cancel this order
+          </button>
+        ) : (
+          <p className="rounded-xl bg-mist px-4 py-3 text-sm text-ink-muted">
+            {over
+              ? o.status === "delivered"
+                ? "Something wrong with the food? Tell us in the rating box on this page."
+                : "This order is closed. You can order again from My orders."
+              : "The restaurant has already accepted this order, so it can't be cancelled from here any more."}
+          </p>
+        )}
+      </div>
+    </Sheet>
   );
 }

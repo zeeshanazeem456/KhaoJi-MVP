@@ -6,11 +6,12 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import type { OrderFull } from "@/lib/types";
 import { ORDER_SELECT, pkr, timeAgo } from "@/lib/format";
 import { cuisineIcon } from "@/lib/categories";
+import { coverOf } from "@/lib/photos";
 import { useLiveOrders } from "@/hooks/useLiveOrders";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Empty } from "@/components/Empty";
 import { FoodImage } from "@/components/FoodImage";
-import { PageHeader } from "@/components/AppShell";
+import { Page } from "@/components/customer/Page";
 import { useCart } from "@/components/Cart";
 
 const ACTIVE = ["placed", "accepted", "preparing", "ready", "picked_up", "pending_payment"];
@@ -37,7 +38,7 @@ export default function MyOrdersPage() {
 
   const Row = ({ o }: { o: OrderFull }) => (
     <Link href={`/customer/orders/${o.id}`} className="flex items-center gap-3">
-      <FoodImage src={o.restaurant?.cover_url} alt={o.restaurant?.name ?? ""} icon={cuisineIcon(o.restaurant?.cuisine ?? "")} className="h-14 w-14 shrink-0" iconSize={20} />
+      <FoodImage src={o.restaurant && coverOf(o.restaurant, true)} alt="" icon={cuisineIcon(o.restaurant?.cuisine ?? "")} className="h-14 w-14 shrink-0" iconSize={20} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{o.restaurant?.name}</p>
         <p className="truncate text-xs text-ink-muted">{o.order_items?.map((i) => `${i.qty}× ${i.name}`).join(", ")}</p>
@@ -51,8 +52,7 @@ export default function MyOrdersPage() {
   );
 
   return (
-    <div className="mx-auto max-w-xl">
-      <PageHeader title="My orders" />
+    <Page title="My Orders" narrow>
       {loading ? (
         <div className="h-24 animate-pulse rounded-2xl bg-mist" aria-label="Loading orders" />
       ) : orders.length === 0 ? (
@@ -87,6 +87,6 @@ export default function MyOrdersPage() {
           )}
         </div>
       )}
-    </div>
+    </Page>
   );
 }

@@ -1,52 +1,63 @@
 import Link from "next/link";
-import { Clock, MapPin } from "lucide-react";
-import type { Restaurant } from "@/lib/types";
+import type { PublicRestaurant } from "@/lib/types";
 import { cuisineIcon, cuisineTags } from "@/lib/categories";
+import { etaRange, pkr } from "@/lib/format";
+import { coverOf } from "@/lib/photos";
+import { useFees } from "@/hooks/useFees";
+import { HeartButton } from "@/components/Favourites";
 import { FoodImage } from "@/components/FoodImage";
 import { Rating } from "@/components/Stars";
 
-export function distanceLabel(d: number | null) {
-  if (d == null) return null;
-  return d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`;
+export const Dot = () => <span aria-hidden className="mx-1.5">•</span>;
+
+/** "Pakistani • Desi • BBQ" */
+export function Tags({ cuisine }: { cuisine: string }) {
+  return cuisineTags(cuisine).map((t, i) => <span key={t}>{i > 0 && <Dot />}{t}</span>);
 }
 
-/** Vertical photo card — "Popular near you". */
-export function RestaurantCard({ r, distance, fee }: { r: Restaurant; distance: number | null; fee: number | null }) {
+function TimeAndFee({ r }: { r: PublicRestaurant }) {
+  const fees = useFees();
   return (
-    <Link href={`/customer/r/${r.id}`} className={`group block w-[168px] shrink-0 sm:w-auto ${r.is_open ? "" : "opacity-60"}`}>
-      <div className="relative">
-        <FoodImage src={r.cover_url} alt={r.name} icon={cuisineIcon(r.cuisine)} className="aspect-[4/3] w-full" iconSize={34} />
-        {!r.is_open && <span className="chip absolute left-2 top-2 bg-ink text-white">Closed</span>}
-      </div>
-      <p className="mt-2 truncate font-semibold group-hover:text-red">{r.name}</p>
-      <Rating avg={r.rating_avg} count={r.rating_count} />
-      <p className="truncate text-xs text-ink-muted">{cuisineTags(r.cuisine).join(" · ")}</p>
-      <p className="mt-0.5 flex items-center gap-2 text-xs text-ink-muted">
-        <span className="flex items-center gap-1"><Clock size={12} aria-hidden />{r.est_delivery_mins} min</span>
-        {fee != null && <span>Rs {fee}</span>}
-        {distanceLabel(distance) && <span className="flex items-center gap-0.5"><MapPin size={12} aria-hidden />{distanceLabel(distance)}</span>}
-      </p>
-    </Link>
+    <p className="truncate text-[13px] text-ink-muted md:text-sm">
+      {r.is_open ? etaRange(r.est_delivery_mins) : <span className="font-semibold text-ink">Closed now</span>}
+      {fees && <><Dot />{pkr(fees.delivery_fee)}</>}
+    </p>
   );
 }
 
-/** Horizontal row — restaurant listing. */
-export function RestaurantRow({ r, distance, fee }: { r: Restaurant; distance: number | null; fee: number | null }) {
+/** Photo on top: "Popular near you" on phones, the restaurant grid on desktop. */
+export function RestaurantCard({ r, className = "" }: { r: PublicRestaurant; className?: string }) {
   return (
-    <li>
-      <Link href={`/customer/r/${r.id}`} className={`group flex gap-3.5 py-3 ${r.is_open ? "" : "opacity-60"}`}>
-        <FoodImage src={r.cover_url} alt={r.name} icon={cuisineIcon(r.cuisine)} className="h-[92px] w-[108px] shrink-0" />
-        <div className="min-w-0 flex-1 py-0.5">
-          <p className="truncate font-semibold group-hover:text-red">{r.name}</p>
+    <article className={`group relative md:overflow-hidden md:rounded-2xl md:bg-white md:shadow-card md:transition md:hover:-translate-y-0.5 ${r.is_open ? "" : "opacity-60"} ${className}`}>
+      <Link href={`/customer/r/${r.id}`} className="block rounded-2xl">
+        <FoodImage src={coverOf(r, true)} alt="" icon={cuisineIcon(r.cuisine)} className="aspect-[10/7] w-full md:aspect-[2/1]" rounded="rounded-2xl md:rounded-none" iconSize={40} />
+        <div className="space-y-0.5 pt-2.5 md:space-y-1 md:px-5 md:pb-5 md:pt-4">
+          <h3 className="truncate font-bold group-hover:text-red md:text-lg md:leading-snug">{r.name}</h3>
           <Rating avg={r.rating_avg} count={r.rating_count} />
-          <p className="truncate text-sm text-ink-muted">{cuisineTags(r.cuisine).join(" · ")}</p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-xs text-ink-muted">
-            {r.is_open ? <span className="flex items-center gap-1"><Clock size={12} aria-hidden />{r.est_delivery_mins} min</span> : <span className="font-semibold text-ink">Closed now</span>}
-            {fee != null && <span>Rs {fee} delivery</span>}
-            {distanceLabel(distance) && <span>{distanceLabel(distance)} away</span>}
-          </p>
+          <p className="hidden truncate text-sm text-ink-muted md:block"><Tags cuisine={r.cuisine} /></p>
+          <TimeAndFee r={r} />
         </div>
       </Link>
+      <HeartButton id={r.id} name={r.name} look="boxed" className="!absolute right-3 top-3 !hidden md:!flex" />
+    </article>
+  );
+}
+
+/** Photo on the left: the restaurant list on phones. */
+export function RestaurantRow({ r, dish }: { r: PublicRestaurant; dish?: string }) {
+  return (
+    <li className={`relative ${r.is_open ? "" : "opacity-60"}`}>
+      <Link href={`/customer/r/${r.id}`} className="group flex gap-4 py-3.5">
+        <FoodImage src={coverOf(r, true)} alt="" icon={cuisineIcon(r.cuisine)} className="h-[116px] w-[116px] shrink-0" rounded="rounded-2xl" iconSize={34} />
+        <div className="min-w-0 flex-1 space-y-1 self-center pr-1">
+          <h3 className="truncate pr-10 text-[17px] font-bold leading-snug group-hover:text-red">{r.name}</h3>
+          <Rating avg={r.rating_avg} count={r.rating_count} />
+          <p className="truncate text-sm text-ink-muted"><Tags cuisine={r.cuisine} /></p>
+          <TimeAndFee r={r} />
+          {dish && <p className="truncate text-[13px] font-medium text-red">{dish}</p>}
+        </div>
+      </Link>
+      <HeartButton id={r.id} name={r.name} className="!absolute -right-2 top-2.5" />
     </li>
   );
 }

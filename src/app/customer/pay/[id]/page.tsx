@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Order } from "@/lib/types";
 import { errMsg, PAYMENT_LABEL, pkr } from "@/lib/format";
+import { useCart } from "@/components/Cart";
 import { useToast } from "@/components/Toast";
+import { Page } from "@/components/customer/Page";
 
 /**
  * SANDBOX payment screen.
@@ -15,6 +17,7 @@ export default function PayPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
+  const { cart, clear } = useCart();
   const [order, setOrder] = useState<Order | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -32,34 +35,33 @@ export default function PayPage() {
     const { error } = await supabaseBrowser().rpc("sandbox_confirm_payment", { p_order_id: id, p_success: success });
     setBusy(false);
     if (error) return toast(errMsg(error), "error");
-    toast(success ? "Paid. Your order is on its way to the kitchen." : "Payment failed, so the order was cancelled. Try again or pay cash.", success ? "ok" : "error");
-    router.replace(success ? `/customer/orders/${id}` : "/customer/checkout");
+    if (success) {
+      toast("Paid. Your order is on its way to the kitchen.");
+      if (cart?.restaurant_id === order?.restaurant_id) clear();
+      return router.replace(`/customer/orders/${id}`);
+    }
+    toast("The payment didn't go through. Your cart is still here, so try again or pay cash.", "error");
+    router.replace(cart ? "/customer/checkout" : `/customer/orders/${id}`);
   }
 
-  if (!order) return <div className="h-48 animate-pulse rounded-3xl bg-mist" aria-label="Loading" />;
-  if (order.status !== "pending_payment") return null;
+  if (!order || order.status !== "pending_payment")
+    return <Page title="Payment" back={`/customer/orders/${id}`} narrow><div className="h-48 animate-pulse rounded-3xl bg-mist" role="status" aria-label="Loading" /></Page>;
 
   const wallet = PAYMENT_LABEL[order.payment_method];
-  const color = order.payment_method === "jazzcash" ? "bg-red" : "bg-ok";
-
   return (
-    <div className="mx-auto max-w-sm pt-2">
-      <div className={`rounded-3xl ${color} p-6 text-white`}>
-        <p className="font-semibold">{wallet}</p>
-        <p className="mt-8 text-white/85">Paying KhaoJi for order #{order.order_no}</p>
-        <p className="text-4xl font-bold">{pkr(order.total)}</p>
+    <Page title="Payment" back={`/customer/orders/${id}`} narrow>
+      <div className="mx-auto max-w-sm">
+        <div className={`rounded-3xl ${order.payment_method === "jazzcash" ? "bg-red" : "bg-ok"} p-6 text-white`}>
+          <p className="font-semibold">{wallet}</p>
+          <p className="mt-8 text-white/85">Paying KhaoJi for order #{order.order_no}</p>
+          <p className="text-4xl font-bold">{pkr(order.total)}</p>
+        </div>
+        <p className="mt-4 rounded-xl bg-info-light px-4 py-3 text-sm text-info">Test mode: this screen stands in for the wallet app. No real money moves.</p>
+        <div className="mt-5 space-y-3">
+          <button className="btn-primary min-h-[56px] w-full text-base" disabled={busy} onClick={() => confirm(true)}>Pay {pkr(order.total)}</button>
+          <button className="btn-danger w-full" disabled={busy} onClick={() => confirm(false)}>Simulate a failed payment</button>
+        </div>
       </div>
-      <p className="mt-4 rounded-xl bg-info-light px-4 py-3 text-sm text-info">
-        Test mode: this screen stands in for the wallet app. No real money moves.
-      </p>
-      <div className="mt-5 space-y-3">
-        <button className="btn-primary min-h-[56px] w-full text-base" disabled={busy} onClick={() => confirm(true)}>
-          Pay {pkr(order.total)}
-        </button>
-        <button className="btn-danger w-full" disabled={busy} onClick={() => confirm(false)}>
-          Simulate a failed payment
-        </button>
-      </div>
-    </div>
+    </Page>
   );
 }

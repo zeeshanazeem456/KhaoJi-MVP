@@ -61,15 +61,26 @@ export function errMsg(e: unknown) {
 
 /** Select string for orders with everything the screens show. */
 export const ORDER_SELECT =
-  "*, restaurant:restaurants(id,name,cuisine,logo_url,cover_url,address,lat,lng,est_delivery_mins), drop_point:drop_points(id,name), review:reviews(id,restaurant_rating,rider_rating), order_items(*), customer:profiles!orders_customer_id_fkey(full_name,phone), rider:profiles!orders_rider_id_fkey(full_name,phone)";
+  "*, restaurant:restaurants(id,name,cuisine,logo_url,cover_url,address,lat,lng,est_delivery_mins), drop_point:drop_points(id,name), review:reviews(id,restaurant_rating,rider_rating), order_items(*), customer:profiles!orders_customer_id_fkey(full_name,phone), rider:profiles!orders_rider_id_fkey(full_name,phone,rating_avg,rating_count)";
+
+/** Restaurant columns that guests may read (see migrations/003). */
+export const RESTAURANT_SELECT =
+  "id,name,description,cuisine,is_open,est_delivery_mins,min_order,logo_url,cover_url,address,lat,lng,rating_avg,rating_count";
+
+/** "25–35 min" around the restaurant's usual time. */
+export const etaRange = (mins: number) => `${Math.max(5, mins - 5)}–${mins + 5} min`;
+
+/** WhatsApp chat link for a Pakistani mobile number: 0300 1234567 → 923001234567. */
+export const whatsappUrl = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "").replace(/^0/, "92")}`;
 
 /** Where the order is going: street address, or an old campus drop point. */
 export function deliveryPlace(o: { delivery_address?: string | null; drop_point?: { name: string } | null }) {
   return o.delivery_address || o.drop_point?.name || "—";
 }
 
+/** "12:15 PM", in Pakistan's time wherever the phone is. */
 export function timeOf(iso: string | null) {
-  return iso ? new Date(iso).toLocaleTimeString("en-PK", { hour: "numeric", minute: "2-digit" }) : "";
+  return iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Karachi" }) : "";
 }
 
 /** Distance in km between two points (haversine). */
@@ -85,3 +96,6 @@ export const directionsUrl = (lat: number | null, lng: number | null, text?: str
   lat != null && lng != null
     ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(text ?? "")}`;
+
+/** Only lets redirects stay on this site. */
+export const safePath = (path: string | null | undefined) => (path && /^\/(?![/\\])/.test(path) ? path : "/");

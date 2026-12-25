@@ -7,6 +7,7 @@ import { ArrowDown, Banknote, Bike, MapPin, Navigation, Phone, Power, Store } fr
 import { beep, useLiveOrders } from "@/hooks/useLiveOrders";
 import { useOrderAction } from "@/hooks/useOrderAction";
 import { useSettings } from "@/hooks/useSettings";
+import { useShareLocation } from "@/hooks/useShareLocation";
 import { StatusBadge } from "@/components/StatusBadge";
 import { OrderItemsList } from "@/components/OrderItemsList";
 import { Empty } from "@/components/Empty";
@@ -58,9 +59,11 @@ export default function RiderHomePage() {
     refresh();
   }
 
+  const mine = me ? orders.filter((o) => o.rider_id === me.id) : [];
+  const sharing = useShareLocation(mine.filter((o) => o.status === "picked_up").map((o) => o.id));
+
   if (!me) return <div className="h-40 animate-pulse rounded-3xl bg-mist" aria-label="Loading" />;
 
-  const mine = orders.filter((o) => o.rider_id === me.id);
   const available = orders.filter((o) => !o.rider_id);
 
   return (
@@ -152,6 +155,9 @@ export default function RiderHomePage() {
                       <button className="btn-primary min-h-[56px] w-full text-base" disabled={isBusy} onClick={() => run(o.id, "picked_up", {}, "Picked up")}>
                         I've picked it up
                       </button>
+                    )}
+                    {o.status === "picked_up" && (
+                      <p className="mb-3 text-center text-sm text-ink-muted">{sharing ? "The customer can see you on the map until you deliver." : "Allow location so the customer can see you coming."}</p>
                     )}
                     {o.status === "picked_up" && (
                       <button className="btn min-h-[56px] w-full border border-red/40 bg-ok text-base text-white shadow-card" disabled={isBusy} onClick={() => run(o.id, "delivered", {}, "Delivered! Earnings added.")}>

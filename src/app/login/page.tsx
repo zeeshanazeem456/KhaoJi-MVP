@@ -1,20 +1,22 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { use, useState } from "react";
 import { Bike, ShieldCheck, Store, User } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { safePath } from "@/lib/format";
 import { AuthCard } from "../AuthCard";
 
 /* Demo shortcuts — remove before real launch */
 const DEMO = [
-  { id: "customer", label: "Student", icon: User },
+  { id: "customer", label: "Customer", icon: User },
   { id: "chai", label: "Restaurant", icon: Store },
   { id: "rider1", label: "Rider", icon: Bike },
   { id: "admin", label: "Admin", icon: ShieldCheck },
 ];
 
-export default function LoginPage() {
+export default function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const next = safePath(use(searchParams).next);
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,7 +30,7 @@ export default function LoginPage() {
     const { error } = await supabaseBrowser().auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) return setError(error.message === "Invalid login credentials" ? "That email and password don't match. Check both and try again." : error.message);
-    router.replace("/");
+    router.replace(next);
     router.refresh();
   }
 
@@ -44,13 +46,13 @@ export default function LoginPage() {
           <input id="password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         {error && <p role="alert" className="rounded-xl bg-red-light px-3 py-2 text-sm text-red">{error}</p>}
-        <button type="submit" className="btn-primary w-full" disabled={busy}>
+        <button type="submit" className="btn-primary min-h-[54px] w-full text-base" disabled={busy}>
           {busy ? "Logging in…" : "Log in"}
         </button>
       </form>
       <p className="mt-5 text-center text-ink-muted">
         New to KhaoJi?{" "}
-        <Link href="/signup" className="font-semibold text-red underline-offset-4 hover:underline">
+        <Link href={next === "/" ? "/signup" : `/signup?next=${encodeURIComponent(next)}`} className="font-semibold text-red underline-offset-4 hover:underline">
           Create an account
         </Link>
       </p>

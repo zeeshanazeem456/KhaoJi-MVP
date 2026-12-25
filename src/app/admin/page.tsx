@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { OrderFull, OrderStatus, Profile } from "@/lib/types";
-import { ORDER_SELECT, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, pkr, STATUS_LABEL, timeAgo } from "@/lib/format";
+import { deliveryPlace, ORDER_SELECT, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, pkr, STATUS_LABEL, timeAgo } from "@/lib/format";
 import { useLiveOrders } from "@/hooks/useLiveOrders";
 import { useOrderAction } from "@/hooks/useOrderAction";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -63,53 +63,53 @@ export default function AdminOrdersPage() {
 
   return (
     <div>
-      <h1 className="mb-4 h-sign text-[36px]">All orders</h1>
+      <h1 className="mb-4 font-bold leading-tight text-2xl sm:text-3xl">All orders</h1>
       <div className="mb-4 flex flex-wrap gap-2">
         {FILTERS.map((x) => (
           <button
             key={x.id}
             onClick={() => setFilter(x.id)}
-            className={`btn-sm btn ${filter === x.id ? "bg-chai text-white" : "border-2 border-chai-line bg-white"}`}
+            className={`btn-sm btn ${filter === x.id ? "bg-ink text-white" : "border-2 border-line bg-white"}`}
           >
             {x.label}
-            {x.id === "attention" && attentionCount > 0 && <span className="chip bg-chili text-white">{attentionCount}</span>}
+            {x.id === "attention" && attentionCount > 0 && <span className="chip bg-red text-white">{attentionCount}</span>}
           </button>
         ))}
       </div>
 
-      <div className="card divide-y divide-chai-line">
-        {shown.length === 0 && <p className="p-6 text-center text-sm text-chai-muted">No orders here.</p>}
+      <div className="card divide-y divide-line">
+        {shown.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No orders here.</p>}
         {shown.map((o) => {
           const warn = needsAttention(o);
           const expanded = open === o.id;
           return (
-            <div key={o.id} className={warn ? "bg-chili-light/40" : ""}>
+            <div key={o.id} className={warn ? "bg-red-soft" : ""}>
               <button className="grid w-full grid-cols-2 gap-2 p-4 text-left text-sm md:grid-cols-[70px_1.3fr_1fr_1fr_110px_120px]" onClick={() => setOpen(expanded ? null : o.id)}>
                 <span className="font-black">#{o.order_no}</span>
                 <span>
                   <b>{o.restaurant?.name}</b>
-                  <span className="block text-xs text-chai-muted">{o.customer?.full_name} → {o.drop_point?.name}</span>
+                  <span className="block text-xs text-ink-muted">{o.customer?.full_name} → {deliveryPlace(o)}</span>
                 </span>
-                <span className="text-xs text-chai-muted">
+                <span className="text-xs text-ink-muted">
                   Rider: {o.rider?.full_name ?? "—"}
                   <span className="block">{timeAgo(o.created_at)}</span>
                 </span>
                 <span className="text-xs">
                   {PAYMENT_LABEL[o.payment_method]}
-                  <span className="block text-chai-muted">{PAYMENT_STATUS_LABEL[o.payment_status]}</span>
+                  <span className="block text-ink-muted">{PAYMENT_STATUS_LABEL[o.payment_status]}</span>
                 </span>
                 <span className="font-semibold">{pkr(o.total)}</span>
                 <span className="flex flex-col items-start gap-1">
                   <StatusBadge status={o.status} />
-                  {warn && <span className="text-[11px] font-semibold text-chili">{warn}</span>}
+                  {warn && <span className="text-[11px] font-semibold text-red">{warn}</span>}
                 </span>
               </button>
 
               {expanded && (
-                <div className="grid gap-4 border-t border-chai-line bg-haldi-light/40 p-4 md:grid-cols-2">
+                <div className="grid gap-4 border-t border-line bg-mist p-4 md:grid-cols-2">
                   <OrderItemsList order={o} />
                   <div className="space-y-3 text-sm">
-                    <p className="text-chai-muted">
+                    <p className="text-ink-muted">
                       Commission {o.commission_rate}% = <b className="text-ink">{pkr(o.commission_amount)}</b>
                       {o.reject_reason && <span className="block">Reject reason: {o.reject_reason}</span>}
                     </p>
@@ -146,7 +146,7 @@ export default function AdminOrdersPage() {
                         </button>
                       )}
                       {o.status !== "delivered" && o.status !== "cancelled" && o.status !== "rejected" && (
-                        <span className="self-center text-xs text-chai-muted">Now: {STATUS_LABEL[o.status]}</span>
+                        <span className="self-center text-xs text-ink-muted">Now: {STATUS_LABEL[o.status]}</span>
                       )}
                     </div>
                   </div>

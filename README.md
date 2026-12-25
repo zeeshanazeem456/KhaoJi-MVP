@@ -1,6 +1,6 @@
 # KhaoJi — MVP
 
-Campus food delivery for FAST Islamabad. One web app (PWA), four roles: **Customer, Restaurant, Rider, Admin**.
+Food delivery across Islamabad & Rawalpindi. One web app (PWA), four roles: **Customer, Restaurant, Rider, Admin**.
 
 **Stack:** Next.js 15 (React + TypeScript) · Tailwind CSS · Supabase (Postgres, Auth, Realtime) · deploys to Vercel.
 
@@ -15,8 +15,13 @@ Campus food delivery for FAST Islamabad. One web app (PWA), four roles: **Custom
 
 ### b) Create the Supabase project
 1. Go to https://supabase.com, sign in and click **New project**. Pick the region closest to Pakistan (e.g. Mumbai or Singapore).
-2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql` and click **Run**.
-3. Open a new query, paste all of `supabase/seed.sql` and click **Run**. This adds drop points, 5 demo restaurants with menus, and demo accounts.
+2. In **SQL Editor**, run these files in this order (paste each into a new query and click **Run**):
+   1. `supabase/schema.sql` (tables, security, order logic)
+   2. `supabase/migrations/002_addresses_photos_reviews.sql` (street addresses, photos, ratings)
+   3. `supabase/seed.sql` (demo accounts and restaurants)
+   4. `supabase/seed_v2.sql` (Islamabad locations, 3 more restaurants)
+
+   **Already set up the first version?** Only run steps 2 and 4.
 4. Go to **Authentication → Sign In / Providers → Email** and turn **off** "Confirm email" for the MVP. That way new signups can log in right away.
 
 ### c) Connect the app
@@ -40,7 +45,7 @@ Open http://localhost:3000.
 | Role | Email |
 |---|---|
 | Customer | customer@khaoji.test |
-| Restaurant | dhaba@ · chai@ · biryani@ · burger@ · ammi@ khaoji.test |
+| Restaurant | dhaba@, chai@, biryani@, burger@, ammi@, pizza@, chinese@, healthy@ khaoji.test |
 | Rider | rider1@khaoji.test, rider2@khaoji.test |
 | Admin | admin@khaoji.test |
 
@@ -51,12 +56,12 @@ The login page has one-tap buttons that fill these in.
 Open 4 browser windows (use incognito or different browsers so the logins don't clash):
 
 1. **Rider** (`rider1`): tap **Go online**.
-2. **Customer**: pick *Chai Adda*, add items, choose a drop point, pay with **Cash on Delivery** and place the order.
-3. **Restaurant** (`chai`): the order pops up with a beep. Tap **Accept · 10m**, then **Start preparing**.
+2. **Customer**: add a delivery address (tap **Use my location** or tap the map), pick *Golden Wok*, add items, check out with **Cash on Delivery**.
+3. **Restaurant** (`chinese`): the order pops up with a beep. Tap **15 min**, then **Start cooking**.
 4. **Rider**: the delivery appears. Tap **Accept delivery**.
-5. **Restaurant**: tap **Mark ready for pickup**.
-6. **Rider**: tap **I've picked it up**, then **Delivered**.
-7. **Customer**: the tracking screen updates live at every step.
+5. **Restaurant**: tap **Packed, ready for pickup**.
+6. **Rider**: tap **Directions** to open Google Maps, then **I've picked it up**, then **Delivered**.
+7. **Customer**: the tracking screen updates live with a map, then asks for a star rating. The rating shows on the restaurant page.
 8. **Rider → Earnings** shows base pay plus bonuses. **Restaurant → Earnings** shows the low commission. **Admin → Dashboard** shows the totals.
 
 Also try paying with **JazzCash** or **Easypaisa**. You'll get a simulated wallet screen (test mode).
@@ -76,6 +81,19 @@ To test on a phone on the same Wi-Fi, run `npm run dev -- -H 0.0.0.0` and open `
   where id = (select id from auth.users where email = 'someone@example.com');
   ```
 
+### Photos
+- Restaurants upload their **logo, cover photo and dish photos** from **Menu** (tap any picture). Photos are shrunk in the browser and stored in Supabase Storage (`images` bucket, created by migration 002).
+- Demo photos can also live in `public/demo/<name>.jpg`; list the name in `src/lib/photos.ts`.
+- Anything without a photo shows a clean placeholder.
+
+### Addresses and maps
+- Customers save addresses (Home, Hostel, Work…) with a map pin. Maps use OpenStreetMap tiles via CARTO (free, no API key).
+- Riders get **Directions** buttons that open Google Maps.
+- The delivery fee is one flat fee set in **Admin → Settings** (distance-based fees are a later step).
+
+### Ratings
+- After an order is delivered, the customer rates the food (1–5) and optionally the rider. One rating per order, enforced by the database. The restaurant's average updates automatically and can't be edited by the restaurant.
+
 ### Order flow
 `placed → accepted → preparing → ready → picked_up → delivered` (or `rejected` / `cancelled`)
 
@@ -93,7 +111,9 @@ Set in **Admin → Settings**: base pay per delivery, a peak-hour bonus, and a d
 ```
 supabase/schema.sql      tables, RLS, order functions, realtime
 supabase/seed.sql        demo data
-src/app/customer/        restaurants, menu, checkout, pay, orders, tracking
+supabase/migrations/     v2 changes (addresses, photos, reviews)
+supabase/seed_v2.sql     v2 demo data
+src/app/customer/        home, restaurants, restaurant page, cart, checkout, address, orders, tracking, account
 src/app/restaurant/      live orders board, menu, earnings
 src/app/rider/           online toggle, deliveries, earnings
 src/app/admin/           orders, partners, settings, dashboard
@@ -122,6 +142,6 @@ Wallet payments are **simulated** right now (`app_settings.payments_mode = 'sand
 ## 7. Known MVP limits
 - If `seed.sql` fails on the demo accounts (Supabase can change its auth tables), sign up the accounts through the app instead, then approve them in Admin.
 - No push notifications. Alerts are in-app with a beep while the page is open.
-- No live rider GPS. Fixed drop points cover a single campus.
+- No live rider GPS. The tracking map shows the restaurant and delivery pins.
 - Refunds are marked by an admin; the actual money is returned by hand.
 - The "vs a 25% app" figure on the restaurant earnings page is a placeholder rate (`MARKET_RATE` in `src/app/restaurant/earnings/page.tsx`). Update it with real numbers before showing it to restaurants.

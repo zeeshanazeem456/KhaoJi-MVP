@@ -36,20 +36,20 @@ export default function PayPage() {
     router.replace(success ? `/customer/orders/${id}` : "/customer/checkout");
   }
 
-  if (!order) return <div className="h-48 animate-pulse rounded-panel bg-chai-line" aria-label="Loading" />;
+  if (!order) return <div className="h-48 animate-pulse rounded-3xl bg-mist" aria-label="Loading" />;
   if (order.status !== "pending_payment") return null;
 
   const wallet = PAYMENT_LABEL[order.payment_method];
-  const color = order.payment_method === "jazzcash" ? "bg-chili" : "bg-patti";
+  const color = order.payment_method === "jazzcash" ? "bg-red" : "bg-ok";
 
   return (
-    <div className="mx-auto max-w-sm">
-      <div className={`rounded-panel ${color} p-6 text-white`}>
+    <div className="mx-auto max-w-sm pt-2">
+      <div className={`rounded-3xl ${color} p-6 text-white`}>
         <p className="font-semibold">{wallet}</p>
         <p className="mt-8 text-white/85">Paying KhaoJi for order #{order.order_no}</p>
-        <p className="font-sign text-5xl">{pkr(order.total)}</p>
+        <p className="text-4xl font-bold">{pkr(order.total)}</p>
       </div>
-      <p className="mt-4 rounded-xl bg-neel-light px-4 py-3 text-sm text-neel">
+      <p className="mt-4 rounded-xl bg-info-light px-4 py-3 text-sm text-info">
         Test mode: this screen stands in for the wallet app. No real money moves.
       </p>
       <div className="mt-5 space-y-3">

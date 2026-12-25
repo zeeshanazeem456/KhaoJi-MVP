@@ -9,7 +9,7 @@ import { AuthCard } from "../AuthCard";
 type SignupRole = "customer" | "restaurant" | "rider";
 
 const ROLES = [
-  { id: "customer" as const, label: "Order food", hint: "Students and staff", icon: UtensilsCrossed },
+  { id: "customer" as const, label: "Order food", hint: "Hungry? Start here", icon: UtensilsCrossed },
   { id: "restaurant" as const, label: "Sell food", hint: "Dhabas, cafés, home chefs", icon: Store },
   { id: "rider" as const, label: "Deliver", hint: "Earn per trip plus bonuses", icon: Bike },
 ];
@@ -60,19 +60,19 @@ export default function SignupPage() {
             role="radio"
             aria-checked={role === r.id}
             onClick={() => setRole(r.id)}
-            className={`flex flex-col items-start gap-1.5 rounded-2xl border-2 p-3 text-left transition ${
-              role === r.id ? "border-chai bg-haldi shadow-sticker-sm" : "border-chai-line hover:border-chai/30"
+            className={`flex flex-col items-start gap-1.5 rounded-2xl border p-3 text-left transition ${
+              role === r.id ? "border-red bg-red-soft text-red" : "border-line hover:bg-mist"
             }`}
           >
             <r.icon size={20} aria-hidden />
             <span className="text-sm font-bold leading-tight">{r.label}</span>
-            <span className="text-[11px] leading-tight text-chai/70">{r.hint}</span>
+            <span className="text-[11px] leading-tight text-ink-muted">{r.hint}</span>
           </button>
         ))}
       </div>
 
       {info ? (
-        <p role="status" className="rounded-2xl bg-patti-light p-4 text-patti">{info}</p>
+        <p role="status" className="rounded-2xl bg-ok-light p-4 text-ok">{info}</p>
       ) : (
         <form onSubmit={submit} className="space-y-4">
           <div>
@@ -87,7 +87,7 @@ export default function SignupPage() {
               </div>
               <div>
                 <label htmlFor="cuisine" className="label">Cuisine</label>
-                <input id="cuisine" className="input" placeholder="Desi, chai…" value={form.cuisine} onChange={set("cuisine")} />
+                <input id="cuisine" className="input" placeholder="Pakistani, BBQ…" value={form.cuisine} onChange={set("cuisine")} />
               </div>
             </div>
           )}
@@ -96,7 +96,7 @@ export default function SignupPage() {
             <input id="phone" className="input" required placeholder="03xx xxxxxxx" value={form.phone} onChange={set("phone")} />
           </div>
           <div>
-            <label htmlFor="email" className="label">Email{role === "customer" && <span className="font-normal text-chai-muted"> (your FAST email works best)</span>}</label>
+            <label htmlFor="email" className="label">Email</label>
             <input id="email" className="input" type="email" required value={form.email} onChange={set("email")} />
           </div>
           <div>
@@ -104,19 +104,19 @@ export default function SignupPage() {
             <input id="password" className="input" type="password" minLength={6} required value={form.password} onChange={set("password")} />
           </div>
           {role !== "customer" && (
-            <p className="rounded-xl bg-neel-light px-3 py-2.5 text-sm text-neel">
+            <p className="rounded-xl bg-info-light px-3 py-2.5 text-sm text-info">
               {role === "restaurant" ? "Your restaurant goes live" : "You can start delivering"} once the KhaoJi team approves your account. That usually takes a day.
             </p>
           )}
-          {error && <p role="alert" className="rounded-xl bg-chili-light px-3 py-2 text-sm text-chili-dark">{error}</p>}
+          {error && <p role="alert" className="rounded-xl bg-red-light px-3 py-2 text-sm text-red">{error}</p>}
           <button type="submit" className="btn-primary w-full" disabled={busy}>
             {busy ? "Creating…" : "Create account"}
           </button>
         </form>
       )}
-      <p className="mt-5 text-center text-chai-muted">
+      <p className="mt-5 text-center text-ink-muted">
         Already have an account?{" "}
-        <Link href="/login" className="font-semibold text-chili underline-offset-4 hover:underline">
+        <Link href="/login" className="font-semibold text-red underline-offset-4 hover:underline">
           Log in
         </Link>
       </p>

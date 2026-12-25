@@ -8,9 +8,9 @@ import { useToast } from "@/components/Toast";
 type Partner = Profile & { restaurant?: Restaurant };
 
 const STATUS_CHIP: Record<AccountStatus, string> = {
-  pending: "bg-haldi text-chai",
-  approved: "bg-patti-light text-patti",
-  blocked: "bg-chili-light text-chili-dark",
+  pending: "bg-red-light text-ink",
+  approved: "bg-ok-light text-ok",
+  blocked: "bg-red-light text-red",
 };
 
 export default function PartnersPage() {
@@ -55,23 +55,23 @@ export default function PartnersPage() {
 
   return (
     <div>
-      <h1 className="mb-4 h-sign text-[36px]">Partners</h1>
+      <h1 className="mb-4 font-bold leading-tight text-2xl sm:text-3xl">Partners</h1>
       <div className="mb-4 flex gap-2">
         {(["restaurant", "rider"] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={`btn btn-sm ${tab === t ? "bg-chai text-white" : "border-2 border-chai-line bg-white"}`}>
+          <button key={t} onClick={() => setTab(t)} className={`btn btn-sm ${tab === t ? "bg-ink text-white" : "border-2 border-line bg-white"}`}>
             {t === "restaurant" ? "Restaurants" : "Riders"}
           </button>
         ))}
-        {pending > 0 && <span className="chip self-center bg-haldi text-chai">{pending} waiting for approval</span>}
+        {pending > 0 && <span className="chip self-center bg-red-light text-ink">{pending} waiting for approval</span>}
       </div>
 
-      <div className="card divide-y divide-chai-line">
-        {list.length === 0 && <p className="p-6 text-center text-sm text-chai-muted">No {tab}s yet.</p>}
+      <div className="card divide-y divide-line">
+        {list.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No {tab}s yet.</p>}
         {list.map((p) => (
           <div key={p.id} className="flex flex-wrap items-center gap-4 p-4 text-sm">
             <div className="min-w-[180px] flex-1">
               <p className="font-bold">{p.restaurant?.name ?? p.full_name}</p>
-              <p className="text-xs text-chai-muted">
+              <p className="text-xs text-ink-muted">
                 {p.restaurant ? `${p.full_name} · ` : ""}
                 {p.phone}
                 {p.restaurant?.cuisine && ` · ${p.restaurant.cuisine}`}
@@ -82,7 +82,7 @@ export default function PartnersPage() {
 
             {p.restaurant && (
               <div className="flex items-center gap-1.5">
-                <label className="text-xs text-chai-muted">Commission %</label>
+                <label className="text-xs text-ink-muted">Commission %</label>
                 <input
                   key={`${p.restaurant.id}-${p.restaurant.commission_rate}`}
                   className="input w-20 py-1.5"

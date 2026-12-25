@@ -1,39 +1,27 @@
 import type { Config } from "tailwindcss";
 
-/**
- * KhaoJi tokens — taken from Pakistani truck art and dhaba signboards.
- * chili  = brand surfaces (header, shop signs)
- * haldi  = the one primary action on a screen
- * neel   = deep truck-art blue for status / night panels
- * patti  = green for open / online / success
- * gulabi = truck-art pink, used for home kitchens
- * chai   = warm ink for text
- */
+/** KhaoJi v2 tokens — clean red & white, photo-led (matches the team mockup). */
 export default {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        chili: { DEFAULT: "#D9301F", dark: "#B02316", light: "#FDE9E6" },
-        haldi: { DEFAULT: "#FFC72C", dark: "#E5A800", light: "#FFF4D6" },
-        neel: { DEFAULT: "#0E4D64", dark: "#093647", light: "#E3F0F4" },
-        patti: { DEFAULT: "#13804A", light: "#E2F4EA" },
-        gulabi: { DEFAULT: "#C2185B", light: "#FCE4EE" },
-        chai: { DEFAULT: "#2A1810", muted: "#6B5B53", line: "#EAE3DF" },
-        // kept so older class names still resolve
-        brand: { DEFAULT: "#D9301F", dark: "#B02316", light: "#FDE9E6" },
-        ink: { DEFAULT: "#2A1810", muted: "#6B5B53" },
+        red: { DEFAULT: "#E31B23", dark: "#BE141B", light: "#FDECEC", soft: "#FFF5F5" },
+        ink: { DEFAULT: "#1B1B1F", muted: "#6E6E76", faint: "#A3A3AA" },
+        line: "#EDEDF0",
+        mist: "#F6F6F8",
+        star: "#F5A623",
+        ok: { DEFAULT: "#1E9E5A", light: "#E6F6EE" },
+        info: { DEFAULT: "#2563EB", light: "#EAF1FE" },
+        warn: { DEFAULT: "#B26B00", light: "#FFF4E0" },
       },
       fontFamily: {
-        sign: ["Bungee", "Impact", "sans-serif"],
-        sans: ["'Rubik Variable'", "Rubik", "system-ui", "sans-serif"],
-        urdu: ["'Noto Nastaliq Urdu'", "serif"],
+        sans: ["Poppins", "system-ui", "sans-serif"],
       },
       boxShadow: {
-        sticker: "3px 3px 0 0 #2A1810",
-        "sticker-sm": "2px 2px 0 0 #2A1810",
+        card: "0 1px 2px rgba(27,27,31,.04), 0 4px 16px rgba(27,27,31,.06)",
+        lift: "0 8px 28px rgba(227,27,35,.28)",
       },
-      borderRadius: { panel: "28px" },
     },
   },
   plugins: [],

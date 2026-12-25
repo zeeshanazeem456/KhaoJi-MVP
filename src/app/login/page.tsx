@@ -33,7 +33,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthCard title="Log in" subtitle="Students, restaurants and riders all use the same app.">
+    <AuthCard title="Welcome back" subtitle="Log in to order, cook or deliver.">
       <form onSubmit={submit} className="space-y-4">
         <div>
           <label htmlFor="email" className="label">Email</label>
@@ -43,27 +43,27 @@ export default function LoginPage() {
           <label htmlFor="password" className="label">Password</label>
           <input id="password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
-        {error && <p role="alert" className="rounded-xl bg-chili-light px-3 py-2 text-sm text-chili-dark">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-red-light px-3 py-2 text-sm text-red">{error}</p>}
         <button type="submit" className="btn-primary w-full" disabled={busy}>
           {busy ? "Logging in…" : "Log in"}
         </button>
       </form>
-      <p className="mt-5 text-center text-chai-muted">
+      <p className="mt-5 text-center text-ink-muted">
         New to KhaoJi?{" "}
-        <Link href="/signup" className="font-semibold text-chili underline-offset-4 hover:underline">
+        <Link href="/signup" className="font-semibold text-red underline-offset-4 hover:underline">
           Create an account
         </Link>
       </p>
 
-      <div className="mt-8 rounded-[18px] bg-haldi-light p-4">
+      <div className="mt-8 rounded-2xl bg-mist p-4">
         <p className="text-sm font-semibold">Try a demo account</p>
-        <p className="mb-3 text-xs text-chai-muted">Fills in the login. Password is khaoji123.</p>
+        <p className="mb-3 text-xs text-ink-muted">Fills in the login. Password is khaoji123.</p>
         <div className="grid grid-cols-4 gap-2">
           {DEMO.map((d) => (
             <button
               key={d.id}
               type="button"
-              className="flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl bg-white text-xs font-semibold transition hover:ring-2 hover:ring-chai/20"
+              className="flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-xl bg-white text-xs font-semibold shadow-card transition hover:text-red"
               onClick={() => {
                 setEmail(`${d.id}@khaoji.test`);
                 setPassword("khaoji123");

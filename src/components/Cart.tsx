@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
 
-export type CartLine = { menu_item_id: string; name: string; price: number; qty: number };
+export type CartLine = { menu_item_id: string; name: string; price: number; qty: number; image_url?: string | null };
 export type Cart = { restaurant_id: string; restaurant_name: string; lines: CartLine[] } | null;
 
 type CartApi = {

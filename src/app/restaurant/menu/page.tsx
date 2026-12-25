@@ -1,11 +1,22 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Pencil, Plus, Trash2, UtensilsCrossed } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { MenuItem } from "@/lib/types";
 import { errMsg, pkr } from "@/lib/format";
+import { cuisineIcon } from "@/lib/categories";
+import { uploadRestaurantImage } from "@/lib/upload";
 import { useMyRestaurant } from "@/hooks/useMyRestaurant";
 import { useToast } from "@/components/Toast";
 import { Empty } from "@/components/Empty";
+import { FoodImage } from "@/components/FoodImage";
+import { PhotoButton } from "@/components/PhotoButton";
+
+const PinPicker = dynamic(() => import("@/components/Map").then((m) => m.PinPicker), {
+  ssr: false,
+  loading: () => <div className="h-56 animate-pulse rounded-2xl bg-mist" />,
+});
 
 type Draft = { id?: string; name: string; description: string; category: string; price: string };
 const EMPTY: Draft = { name: "", description: "", category: "", price: "" };
@@ -15,23 +26,26 @@ export default function MenuManagementPage() {
   const { restaurant, setRestaurant } = useMyRestaurant();
   const [items, setItems] = useState<MenuItem[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [info, setInfo] = useState({ description: "", est_delivery_mins: 30 });
+  const [info, setInfo] = useState({ description: "", est_delivery_mins: 30, cuisine: "", address: "" });
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
 
   const load = useCallback(async () => {
     if (!restaurant) return;
-    const { data } = await supabaseBrowser()
-      .from("menu_items")
-      .select("*")
-      .eq("restaurant_id", restaurant.id)
-      .order("category")
-      .order("name");
+    const { data } = await supabaseBrowser().from("menu_items").select("*").eq("restaurant_id", restaurant.id).order("category").order("name");
     setItems((data as MenuItem[]) ?? []);
   }, [restaurant]);
 
   useEffect(() => {
     load();
-    if (restaurant) setInfo({ description: restaurant.description, est_delivery_mins: restaurant.est_delivery_mins });
-  }, [load, restaurant]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurant?.id]);
+
+  useEffect(() => {
+    if (!restaurant) return;
+    setInfo({ description: restaurant.description, est_delivery_mins: restaurant.est_delivery_mins, cuisine: restaurant.cuisine, address: restaurant.address ?? "" });
+    setPin(restaurant.lat != null && restaurant.lng != null ? { lat: restaurant.lat, lng: restaurant.lng } : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurant?.id]);
 
   const grouped = useMemo(() => {
     const m = new Map<string, MenuItem[]>();
@@ -40,20 +54,13 @@ export default function MenuManagementPage() {
   }, [items]);
   const categories = useMemo(() => [...new Set(items.map((i) => i.category))], [items]);
 
-  async function save() {
+  async function saveItem() {
     if (!restaurant || !draft) return;
     const price = parseInt(draft.price, 10);
     if (!draft.name.trim() || isNaN(price) || price < 0) return toast("Enter a name and a valid price", "error");
-    const row = {
-      name: draft.name.trim(),
-      description: draft.description.trim(),
-      category: draft.category.trim() || "Main",
-      price,
-    };
+    const row = { name: draft.name.trim(), description: draft.description.trim(), category: draft.category.trim() || "Main", price };
     const sb = supabaseBrowser();
-    const { error } = draft.id
-      ? await sb.from("menu_items").update(row).eq("id", draft.id)
-      : await sb.from("menu_items").insert({ ...row, restaurant_id: restaurant.id });
+    const { error } = draft.id ? await sb.from("menu_items").update(row).eq("id", draft.id) : await sb.from("menu_items").insert({ ...row, restaurant_id: restaurant.id });
     if (error) return toast(errMsg(error), "error");
     toast(draft.id ? "Item updated" : "Item added");
     setDraft(null);
@@ -73,129 +80,158 @@ export default function MenuManagementPage() {
     setItems(items.filter((i) => i.id !== item.id));
   }
 
-  async function saveInfo() {
+  async function itemPhoto(item: MenuItem, f: File) {
     if (!restaurant) return;
-    const { error } = await supabaseBrowser().from("restaurants").update(info).eq("id", restaurant.id);
-    if (error) return toast(errMsg(error), "error");
-    setRestaurant({ ...restaurant, ...info });
-    toast("Restaurant info saved");
+    try {
+      const url = await uploadRestaurantImage(restaurant.id, "item", f);
+      const { error } = await supabaseBrowser().from("menu_items").update({ image_url: url }).eq("id", item.id);
+      if (error) throw error;
+      setItems(items.map((i) => (i.id === item.id ? { ...i, image_url: url } : i)));
+      toast("Photo added");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
   }
 
-  if (!restaurant) return <div className="h-40 animate-pulse rounded-panel bg-chai-line" aria-label="Loading" />;
+  async function brandPhoto(kind: "logo" | "cover", f: File) {
+    if (!restaurant) return;
+    try {
+      const url = await uploadRestaurantImage(restaurant.id, kind, f);
+      const patch = kind === "logo" ? { logo_url: url } : { cover_url: url };
+      const { error } = await supabaseBrowser().from("restaurants").update(patch).eq("id", restaurant.id);
+      if (error) throw error;
+      setRestaurant({ ...restaurant, ...patch });
+      toast(kind === "logo" ? "Logo updated" : "Cover photo updated");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  }
+
+  async function saveInfo() {
+    if (!restaurant) return;
+    const patch = { ...info, lat: pin?.lat ?? null, lng: pin?.lng ?? null };
+    const { error } = await supabaseBrowser().from("restaurants").update(patch).eq("id", restaurant.id);
+    if (error) return toast(errMsg(error), "error");
+    setRestaurant({ ...restaurant, ...patch });
+    toast("Restaurant details saved");
+  }
+
+  if (!restaurant) return <div className="h-40 animate-pulse rounded-3xl bg-mist" aria-label="Loading" />;
+  const Icon = cuisineIcon(restaurant.cuisine);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+    <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
       <div>
         <div className="mb-4 flex items-center justify-between">
-          <h1 className="h-sign text-[36px]">Menu</h1>
+          <h1 className="h1">Menu</h1>
           <button className="btn-primary" onClick={() => setDraft({ ...EMPTY })}>
-            + Add item
+            <Plus size={18} aria-hidden /> Add item
           </button>
         </div>
 
         {draft && (
-          <div className="card mb-5 space-y-3 p-4 border-2 border-chai shadow-sticker">
-            <h2 className="font-bold">{draft.id ? "Edit item" : "New item"}</h2>
+          <div className="card mb-6 space-y-3 p-5">
+            <h2 className="h2">{draft.id ? "Edit item" : "New item"}</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="label">Name</label>
-                <input className="input" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+                <label htmlFor="item-name" className="label">Name</label>
+                <input id="item-name" className="input" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
               </div>
               <div>
-                <label className="label">Price (Rs)</label>
-                <input className="input" inputMode="numeric" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} />
+                <label htmlFor="item-price" className="label">Price (Rs)</label>
+                <input id="item-price" className="input" inputMode="numeric" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} />
               </div>
               <div>
-                <label className="label">Category</label>
-                <input
-                  className="input"
-                  list="cats"
-                  placeholder="e.g. Biryani, Drinks"
-                  value={draft.category}
-                  onChange={(e) => setDraft({ ...draft, category: e.target.value })}
-                />
-                <datalist id="cats">
-                  {categories.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
+                <label htmlFor="item-cat" className="label">Category</label>
+                <input id="item-cat" className="input" list="cats" placeholder="Biryani, Drinks…" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })} />
+                <datalist id="cats">{categories.map((c) => <option key={c} value={c} />)}</datalist>
               </div>
               <div>
-                <label className="label">Description</label>
-                <input className="input" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+                <label htmlFor="item-desc" className="label">Description</label>
+                <input id="item-desc" className="input" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
               </div>
             </div>
+            <p className="text-xs text-ink-muted">Save the item, then tap its picture to add a photo.</p>
             <div className="flex gap-2">
-              <button className="btn-primary" onClick={save}>
-                Save
-              </button>
-              <button className="btn-secondary" onClick={() => setDraft(null)}>
-                Cancel
-              </button>
+              <button className="btn-primary" onClick={saveItem}>Save item</button>
+              <button className="btn-secondary" onClick={() => setDraft(null)}>Cancel</button>
             </div>
           </div>
         )}
 
         {items.length === 0 ? (
-          <Empty title="No menu items yet" hint="Add your first dish to start getting orders." />
+          <Empty icon={UtensilsCrossed} title="No menu items yet" hint="Add your first dish to start getting orders." />
         ) : (
           grouped.map(([cat, list]) => (
-            <section key={cat} className="mb-5">
-              <h2 className="mb-2 section-title">{cat}</h2>
-              <div className="card divide-y divide-chai-line">
+            <section key={cat} className="mb-6">
+              <h2 className="mb-2 font-bold">{cat}</h2>
+              <ul className="space-y-2">
                 {list.map((item) => (
-                  <div key={item.id} className="flex flex-wrap items-center gap-3 p-4">
+                  <li key={item.id} className="flex flex-wrap items-center gap-3 rounded-2xl p-2.5 shadow-card">
+                    <PhotoButton label={`Change photo of ${item.name}`} onFile={(f) => itemPhoto(item, f)}>
+                      <FoodImage src={item.image_url} alt={item.name} icon={Icon} className="h-16 w-16" iconSize={20} />
+                    </PhotoButton>
                     <div className="min-w-0 flex-1">
-                      <p className={`font-semibold ${item.is_available ? "" : "text-chai-muted line-through"}`}>{item.name}</p>
-                      <p className="text-xs text-chai-muted">
-                        {pkr(item.price)}
-                        {item.description && ` · ${item.description}`}
-                      </p>
+                      <p className={`font-semibold ${item.is_available ? "" : "text-ink-muted line-through"}`}>{item.name}</p>
+                      <p className="text-sm text-red tabular-nums">{pkr(item.price)}</p>
+                      {item.description && <p className="truncate text-xs text-ink-muted">{item.description}</p>}
                     </div>
                     <button
                       onClick={() => toggle(item)}
-                      className={`chip ${item.is_available ? "bg-patti-light text-patti" : "bg-chai-line text-chai-muted"}`}
+                      role="switch"
+                      aria-checked={item.is_available}
+                      className={`chip min-h-[30px] px-3 ${item.is_available ? "bg-ok-light text-ok" : "bg-mist text-ink-muted"}`}
                     >
                       {item.is_available ? "Available" : "Sold out"}
                     </button>
-                    <button
-                      className="btn-secondary btn-sm"
-                      onClick={() =>
-                        setDraft({ id: item.id, name: item.name, description: item.description, category: item.category, price: String(item.price) })
-                      }
-                    >
-                      Edit
+                    <button aria-label={`Edit ${item.name}`} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-mist" onClick={() => setDraft({ id: item.id, name: item.name, description: item.description, category: item.category, price: String(item.price) })}>
+                      <Pencil size={16} aria-hidden />
                     </button>
-                    <button className="btn-danger btn-sm" onClick={() => remove(item)}>
-                      Delete
+                    <button aria-label={`Delete ${item.name}`} className="flex h-9 w-9 items-center justify-center rounded-full text-red hover:bg-red-soft" onClick={() => remove(item)}>
+                      <Trash2 size={16} aria-hidden />
                     </button>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </section>
           ))
         )}
       </div>
 
-      <aside className="card h-fit space-y-3 p-4">
-        <h2 className="font-bold">Restaurant info</h2>
+      <aside className="card h-fit space-y-4 p-5">
+        <h2 className="h2">Restaurant profile</h2>
+        <div className="relative">
+          <PhotoButton label="Change cover photo" onFile={(f) => brandPhoto("cover", f)} className="block w-full">
+            <FoodImage src={restaurant.cover_url} alt="Cover photo" icon={Icon} className="h-32 w-full" />
+          </PhotoButton>
+          <PhotoButton label="Change logo" onFile={(f) => brandPhoto("logo", f)} className="absolute -bottom-6 left-4">
+            <FoodImage src={restaurant.logo_url} alt="Logo" icon={Icon} className="h-16 w-16 border-4 border-white" rounded="rounded-full" iconSize={22} />
+          </PhotoButton>
+        </div>
+        <p className="pt-5 text-xs text-ink-muted">Tap the cover or logo to upload. A wide food photo works best for the cover.</p>
         <div>
-          <label className="label">Description</label>
-          <textarea className="input" rows={3} value={info.description} onChange={(e) => setInfo({ ...info, description: e.target.value })} />
+          <label htmlFor="r-cuisine" className="label">Cuisines</label>
+          <input id="r-cuisine" className="input" placeholder="Pakistani, BBQ" value={info.cuisine} onChange={(e) => setInfo({ ...info, cuisine: e.target.value })} />
+          <p className="mt-1 text-xs text-ink-muted">Separate with commas. These decide which categories you show up in.</p>
         </div>
         <div>
-          <label className="label">Usual delivery time (minutes)</label>
-          <input
-            className="input"
-            type="number"
-            min={5}
-            value={info.est_delivery_mins}
-            onChange={(e) => setInfo({ ...info, est_delivery_mins: parseInt(e.target.value || "0", 10) })}
-          />
+          <label htmlFor="r-desc" className="label">Description</label>
+          <textarea id="r-desc" className="input py-3" rows={2} value={info.description} onChange={(e) => setInfo({ ...info, description: e.target.value })} />
         </div>
-        <button className="btn-secondary w-full" onClick={saveInfo}>
-          Save info
-        </button>
+        <div>
+          <label htmlFor="r-time" className="label">Usual delivery time (minutes)</label>
+          <input id="r-time" className="input" type="number" min={5} value={info.est_delivery_mins} onChange={(e) => setInfo({ ...info, est_delivery_mins: parseInt(e.target.value || "0", 10) })} />
+        </div>
+        <div>
+          <label htmlFor="r-address" className="label">Pickup address</label>
+          <input id="r-address" className="input" placeholder="Shop 4, F-10 Markaz, Islamabad" value={info.address} onChange={(e) => setInfo({ ...info, address: e.target.value })} />
+        </div>
+        <div>
+          <span className="label">Location pin</span>
+          <PinPicker value={pin} onChange={setPin} kind="restaurant" className="h-56" />
+          <p className="mt-1 text-xs text-ink-muted">Riders use this pin for directions, and customers see how far you are.</p>
+        </div>
+        <button className="btn-primary w-full" onClick={saveInfo}>Save details</button>
       </aside>
     </div>
   );

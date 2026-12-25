@@ -19,8 +19,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={t.id}
             role="status"
-            className={`pointer-events-auto w-full max-w-sm rounded-2xl border-2 border-chai px-4 py-3 text-sm font-semibold shadow-sticker ${
-              t.kind === "error" ? "bg-chili text-white" : t.kind === "info" ? "bg-haldi text-chai" : "bg-patti text-white"
+            className={`pointer-events-auto w-full max-w-sm rounded-xl px-4 py-3 text-sm font-medium text-white shadow-card ${
+              t.kind === "error" ? "bg-red" : t.kind === "info" ? "bg-ink" : "bg-ok"
             }`}
           >
             {t.text}

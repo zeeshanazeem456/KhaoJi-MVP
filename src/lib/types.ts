@@ -36,6 +36,13 @@ export interface Restaurant {
   is_active: boolean;
   is_open: boolean;
   est_delivery_mins: number;
+  logo_url: string | null;
+  cover_url: string | null;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  rating_avg: number;
+  rating_count: number;
 }
 
 export interface MenuItem {
@@ -46,6 +53,7 @@ export interface MenuItem {
   category: string;
   price: number;
   is_available: boolean;
+  image_url: string | null;
 }
 
 export interface DropPoint {
@@ -72,7 +80,11 @@ export interface Order {
   customer_id: string;
   restaurant_id: string;
   rider_id: string | null;
-  drop_point_id: string;
+  drop_point_id: string | null;
+  delivery_address: string | null;
+  delivery_details: string;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
   status: OrderStatus;
   subtotal: number;
   delivery_fee: number;
@@ -93,7 +105,8 @@ export interface Order {
 
 /** Order with the joined data most screens need. */
 export interface OrderFull extends Order {
-  restaurant?: Pick<Restaurant, "id" | "name" | "cuisine"> | null;
+  restaurant?: Pick<Restaurant, "id" | "name" | "cuisine" | "logo_url" | "cover_url" | "address" | "lat" | "lng" | "est_delivery_mins"> | null;
+  review?: Pick<Review, "id" | "restaurant_rating" | "rider_rating"> | null;
   drop_point?: Pick<DropPoint, "id" | "name"> | null;
   order_items?: OrderItem[];
   customer?: Pick<Profile, "full_name" | "phone"> | null;
@@ -120,5 +133,29 @@ export interface RiderEarning {
   bonus: number;
   bonus_reason: string | null;
   cash_collected: number;
+  created_at: string;
+}
+
+export interface Address {
+  id: string;
+  user_id: string;
+  label: string;
+  address: string;
+  details: string;
+  lat: number | null;
+  lng: number | null;
+  created_at: string;
+}
+
+export interface Review {
+  id: string;
+  order_id: string;
+  restaurant_id: string;
+  customer_id: string;
+  rider_id: string | null;
+  restaurant_rating: number;
+  rider_rating: number | null;
+  comment: string;
+  reviewer_name: string;
   created_at: string;
 }

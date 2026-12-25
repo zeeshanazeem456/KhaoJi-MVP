@@ -19,7 +19,7 @@ export default function DashboardPage() {
       .then(({ data }) => setOrders((data as Order[]) ?? []));
   }, []);
 
-  if (!orders) return <div className="h-40 animate-pulse rounded-panel bg-chai-line" aria-label="Loading" />;
+  if (!orders) return <div className="h-40 animate-pulse rounded-3xl bg-mist" aria-label="Loading" />;
 
   const delivered = orders.filter((o) => o.status === "delivered");
   const today = new Date().toDateString();
@@ -52,8 +52,8 @@ export default function DashboardPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="h-sign text-[36px]">Dashboard</h1>
-        <p className="text-sm text-chai-muted">Last 7 days</p>
+        <h1 className="font-bold leading-tight text-2xl sm:text-3xl">Dashboard</h1>
+        <p className="text-sm text-ink-muted">Last 7 days</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile label="Delivered today" value={String(todayDelivered.length)} tone="haldi" />
@@ -66,8 +66,8 @@ export default function DashboardPage() {
 
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="text-left text-xs text-chai-muted">
-            <tr className="border-b border-chai-line">
+          <thead className="text-left text-xs text-ink-muted">
+            <tr className="border-b border-line">
               <th className="p-3">Day</th>
               <th className="w-1/3 p-3">Orders</th>
               <th className="p-3 text-right">Delivered</th>
@@ -77,12 +77,12 @@ export default function DashboardPage() {
           </thead>
           <tbody>
             {days.map((d) => (
-              <tr key={d.label} className="border-b border-chai-line last:border-0">
+              <tr key={d.label} className="border-b border-line last:border-0">
                 <td className="p-3 font-semibold">{d.label}</td>
                 <td className="p-3">
                   <div className="flex items-center gap-2">
                     <div className="h-2 rounded-full bg-brand" style={{ width: `${(d.orders / maxOrders) * 100}%`, minWidth: d.orders ? 4 : 0 }} />
-                    <span className="text-xs text-chai-muted">{d.orders}</span>
+                    <span className="text-xs text-ink-muted">{d.orders}</span>
                   </div>
                 </td>
                 <td className="p-3 text-right">{d.delivered}</td>

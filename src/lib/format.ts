@@ -15,15 +15,15 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 export const STATUS_COLOR: Record<OrderStatus, string> = {
-  pending_payment: "bg-chai-line text-chai",
-  placed: "bg-haldi text-chai",
-  accepted: "bg-neel-light text-neel",
-  preparing: "bg-neel-light text-neel",
-  ready: "bg-neel text-white",
-  picked_up: "bg-chili-light text-chili-dark",
-  delivered: "bg-patti-light text-patti",
-  rejected: "bg-chili text-white",
-  cancelled: "bg-chai-line text-chai-muted",
+  pending_payment: "bg-mist text-ink-muted",
+  placed: "bg-warn-light text-warn",
+  accepted: "bg-info-light text-info",
+  preparing: "bg-info-light text-info",
+  ready: "bg-info text-white",
+  picked_up: "bg-red-light text-red",
+  delivered: "bg-ok-light text-ok",
+  rejected: "bg-red text-white",
+  cancelled: "bg-mist text-ink-muted",
 };
 
 /** The happy path, in order — used for the tracking timeline. */
@@ -61,4 +61,27 @@ export function errMsg(e: unknown) {
 
 /** Select string for orders with everything the screens show. */
 export const ORDER_SELECT =
-  "*, restaurant:restaurants(id,name,cuisine), drop_point:drop_points(id,name), order_items(*), customer:profiles!orders_customer_id_fkey(full_name,phone), rider:profiles!orders_rider_id_fkey(full_name,phone)";
+  "*, restaurant:restaurants(id,name,cuisine,logo_url,cover_url,address,lat,lng,est_delivery_mins), drop_point:drop_points(id,name), review:reviews(id,restaurant_rating,rider_rating), order_items(*), customer:profiles!orders_customer_id_fkey(full_name,phone), rider:profiles!orders_rider_id_fkey(full_name,phone)";
+
+/** Where the order is going: street address, or an old campus drop point. */
+export function deliveryPlace(o: { delivery_address?: string | null; drop_point?: { name: string } | null }) {
+  return o.delivery_address || o.drop_point?.name || "—";
+}
+
+export function timeOf(iso: string | null) {
+  return iso ? new Date(iso).toLocaleTimeString("en-PK", { hour: "numeric", minute: "2-digit" }) : "";
+}
+
+/** Distance in km between two points (haversine). */
+export function km(a: { lat: number | null; lng: number | null }, b: { lat: number | null; lng: number | null }) {
+  if (a.lat == null || a.lng == null || b.lat == null || b.lng == null) return null;
+  const R = 6371, toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat), dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+export const directionsUrl = (lat: number | null, lng: number | null, text?: string | null) =>
+  lat != null && lng != null
+    ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(text ?? "")}`;

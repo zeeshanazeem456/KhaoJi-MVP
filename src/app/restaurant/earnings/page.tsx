@@ -27,7 +27,7 @@ export default function RestaurantEarningsPage() {
       .then(({ data }) => setOrders((data as Order[]) ?? []));
   }, [restaurant]);
 
-  if (!restaurant) return <div className="h-40 animate-pulse rounded-panel bg-chai-line" aria-label="Loading" />;
+  if (!restaurant) return <div className="h-40 animate-pulse rounded-3xl bg-mist" aria-label="Loading" />;
 
   const today = new Date().toDateString();
   const sum = (list: Order[]) => ({
@@ -48,8 +48,8 @@ export default function RestaurantEarningsPage() {
 
   return (
     <div>
-      <h1 className="mb-1 h-sign text-[36px]">Earnings</h1>
-      <p className="mb-5 text-sm text-chai-muted">
+      <h1 className="mb-1 font-bold leading-tight text-2xl sm:text-3xl">Earnings</h1>
+      <p className="mb-5 text-sm text-ink-muted">
         Your KhaoJi commission is <b className="text-brand">{restaurant.commission_rate}%</b>. Payouts are weekly.
       </p>
 
@@ -62,8 +62,8 @@ export default function RestaurantEarningsPage() {
 
       <div className="card mt-5 overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="text-left text-xs text-chai-muted">
-            <tr className="border-b border-chai-line">
+          <thead className="text-left text-xs text-ink-muted">
+            <tr className="border-b border-line">
               <th className="p-3">Day</th>
               <th className="p-3 text-right">Orders</th>
               <th className="p-3 text-right">Sales</th>
@@ -73,11 +73,11 @@ export default function RestaurantEarningsPage() {
           </thead>
           <tbody>
             {days.map((d) => (
-              <tr key={d.label} className="border-b border-chai-line last:border-0">
+              <tr key={d.label} className="border-b border-line last:border-0">
                 <td className="p-3 font-semibold">{d.label}</td>
                 <td className="p-3 text-right">{d.count}</td>
                 <td className="p-3 text-right">{pkr(d.sales)}</td>
-                <td className="p-3 text-right text-chai-muted">{pkr(d.commission)}</td>
+                <td className="p-3 text-right text-ink-muted">{pkr(d.commission)}</td>
                 <td className="p-3 text-right font-bold">{pkr(d.sales - d.commission)}</td>
               </tr>
             ))}

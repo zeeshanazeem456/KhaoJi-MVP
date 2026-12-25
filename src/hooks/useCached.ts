@@ -5,7 +5,7 @@ const memory = new Map<string, unknown>();
 
 /**
  * Loads data and remembers it while the site is open, so going back to a screen
- * shows the last result at once and then refreshes it quietly.
+ * shows the last result at once and then refreshes it quietly. Tries again when the internet comes back.
  * `load` should throw when the request fails.
  */
 export function useCached<T>(key: string, load: () => Promise<T>) {
@@ -31,6 +31,8 @@ export function useCached<T>(key: string, load: () => Promise<T>) {
   useEffect(() => {
     setData((memory.get(key) as T | undefined) ?? null);
     reload();
+    window.addEventListener("online", reload);
+    return () => window.removeEventListener("online", reload);
   }, [key, reload]);
 
   return { data, failed, reload };

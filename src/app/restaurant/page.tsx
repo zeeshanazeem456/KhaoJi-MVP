@@ -7,6 +7,7 @@ import { Bike, CookingPot, Inbox, MapPin, PackageCheck, Timer } from "lucide-rea
 import { beep, useLiveOrders } from "@/hooks/useLiveOrders";
 import { useOrderAction } from "@/hooks/useOrderAction";
 import { useMyRestaurant } from "@/hooks/useMyRestaurant";
+import { OfflineNote } from "@/components/OfflineNote";
 import { OrderItemsList } from "@/components/OrderItemsList";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
@@ -23,16 +24,17 @@ export default function RestaurantOrdersPage() {
     if (!rid) return [];
     const since = new Date();
     since.setHours(0, 0, 0, 0);
-    const { data } = await supabaseBrowser()
+    const { data, error } = await supabaseBrowser()
       .from("orders")
       .select(ORDER_SELECT)
       .eq("restaurant_id", rid)
       .or(`status.in.(placed,accepted,preparing,ready,picked_up),created_at.gte."${since.toISOString()}"`)
       .order("created_at", { ascending: true });
-    return (data as OrderFull[]) ?? [];
+    if (error) throw error;
+    return data as unknown as OrderFull[];
   }, [rid]);
 
-  const { orders, refresh } = useLiveOrders(`rest-${rid}`, load, {
+  const { orders, failed, refresh } = useLiveOrders(`rest-${rid}`, load, {
     filter: rid ? `restaurant_id=eq.${rid}` : undefined,
     enabled: !!rid,
     onNew: (o) => {
@@ -87,6 +89,7 @@ export default function RestaurantOrdersPage() {
         </button>
       </div>
 
+      {failed && <OfflineNote>No connection. New orders won't show here until the internet is back.</OfflineNote>}
       <div className="grid gap-5 lg:grid-cols-3">
         {cols.map((c) => (
           <section key={c.title} className="rounded-2xl bg-mist p-3">

@@ -4,13 +4,15 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Receipt, RotateCcw, Star } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { OrderFull } from "@/lib/types";
-import { ORDER_SELECT, pkr, timeAgo } from "@/lib/format";
+import { ORDER_SELECT, paidTooLate, pkr, timeAgo } from "@/lib/format";
 import { cuisineIcon } from "@/lib/categories";
 import { coverOf } from "@/lib/photos";
 import { useLiveOrders } from "@/hooks/useLiveOrders";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Empty } from "@/components/Empty";
 import { FoodImage } from "@/components/FoodImage";
+import { OfflineNote } from "@/components/OfflineNote";
+import { LoadFailed } from "@/components/customer/LoadFailed";
 import { Page } from "@/components/customer/Page";
 import { useCart } from "@/components/Cart";
 
@@ -19,9 +21,10 @@ const ACTIVE = ["placed", "accepted", "preparing", "ready", "picked_up", "pendin
 export default function MyOrdersPage() {
   const router = useRouter();
   const { replace } = useCart();
-  const { orders, loading } = useLiveOrders("customer-list", async () => {
-    const { data } = await supabaseBrowser().from("orders").select(ORDER_SELECT).order("created_at", { ascending: false }).limit(50);
-    return (data as OrderFull[]) ?? [];
+  const { orders, loading, failed, refresh } = useLiveOrders("customer-list", async () => {
+    const { data, error } = await supabaseBrowser().from("orders").select(ORDER_SELECT).order("created_at", { ascending: false }).limit(50);
+    if (error) throw error;
+    return data as unknown as OrderFull[];
   });
 
   function reorder(o: OrderFull) {
@@ -33,8 +36,9 @@ export default function MyOrdersPage() {
     router.push("/customer/cart");
   }
 
-  const active = orders.filter((o) => ACTIVE.includes(o.status));
-  const past = orders.filter((o) => !ACTIVE.includes(o.status));
+  const isActive = (o: OrderFull) => ACTIVE.includes(o.status) && !paidTooLate(o);
+  const active = orders.filter(isActive);
+  const past = orders.filter((o) => !isActive(o));
 
   const Row = ({ o }: { o: OrderFull }) => (
     <Link href={`/customer/orders/${o.id}`} className="flex items-center gap-3">
@@ -42,7 +46,7 @@ export default function MyOrdersPage() {
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{o.restaurant?.name}</p>
         <p className="truncate text-xs text-ink-muted">{o.order_items?.map((i) => `${i.qty}× ${i.name}`).join(", ")}</p>
-        <p className="mt-1 flex items-center gap-2 text-xs"><StatusBadge status={o.status} /><span className="text-ink-muted">{timeAgo(o.created_at)}</span></p>
+        <p className="mt-1 flex items-center gap-2 text-xs">{paidTooLate(o) ? <span className="chip bg-mist text-ink-muted">Not paid</span> : <StatusBadge status={o.status} />}<span className="text-ink-muted">{timeAgo(o.created_at)}</span></p>
       </div>
       <span className="text-right">
         <span className="block font-semibold tabular-nums">{pkr(o.total)}</span>
@@ -55,10 +59,13 @@ export default function MyOrdersPage() {
     <Page title="My Orders" narrow>
       {loading ? (
         <div className="h-24 animate-pulse rounded-2xl bg-mist" aria-label="Loading orders" />
+      ) : failed && orders.length === 0 ? (
+        <LoadFailed onRetry={refresh} />
       ) : orders.length === 0 ? (
         <Empty icon={Receipt} title="No orders yet" hint="Your orders show up here, with live tracking." action={<Link href="/customer/restaurants" className="btn-primary">Browse restaurants</Link>} />
       ) : (
         <div className="space-y-7">
+          {failed && <OfflineNote>No connection. This is the last update we got.</OfflineNote>}
           {active.length > 0 && (
             <section className="space-y-3">
               <h2 className="font-semibold">In progress</h2>

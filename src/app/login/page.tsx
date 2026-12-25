@@ -1,10 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 import { Bike, ShieldCheck, Store, User } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { safePath } from "@/lib/format";
+import { errMsg, safePath } from "@/lib/format";
 import { AuthCard } from "../AuthCard";
 
 /* Demo shortcuts — remove before real launch */
@@ -17,7 +16,6 @@ const DEMO = [
 
 export default function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const next = safePath(use(searchParams).next);
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -28,10 +26,11 @@ export default function LoginPage({ searchParams }: { searchParams: Promise<{ ne
     setBusy(true);
     setError("");
     const { error } = await supabaseBrowser().auth.signInWithPassword({ email, password });
-    setBusy(false);
-    if (error) return setError(error.message === "Invalid login credentials" ? "That email and password don't match. Check both and try again." : error.message);
-    router.replace(next);
-    router.refresh();
+    if (error) {
+      setBusy(false);
+      return setError(error.message === "Invalid login credentials" ? "That email and password don't match. Check both and try again." : errMsg(error));
+    }
+    window.location.replace(next); // a full load, so nothing prepared for a guest is shown
   }
 
   return (

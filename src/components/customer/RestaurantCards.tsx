@@ -16,7 +16,7 @@ export function Tags({ cuisine }: { cuisine: string }) {
 }
 
 function TimeAndFee({ r }: { r: PublicRestaurant }) {
-  const fees = useFees();
+  const { data: fees } = useFees();
   return (
     <p className="truncate text-[13px] text-ink-muted md:text-sm">
       {r.is_open ? etaRange(r.est_delivery_mins) : <span className="font-semibold text-ink">Closed now</span>}

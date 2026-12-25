@@ -12,7 +12,16 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
     panel.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return close.current();
+      if (e.key !== "Tab" || !panel.current) return;
+      // Tab goes round inside the sheet, never to the page behind it
+      const stops = [...panel.current.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input:not(:disabled), textarea, select")];
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      if (e.shiftKey ? at > 0 : at !== -1 && at < stops.length - 1) return;
+      e.preventDefault();
+      stops[e.shiftKey ? stops.length - 1 : 0]?.focus();
+    };
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {

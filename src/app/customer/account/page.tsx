@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ChevronRight, ClipboardList, Heart, Info, LogOut, MapPin, Plus, Tag, Trash2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/types";
@@ -13,7 +12,6 @@ import { Page } from "@/components/customer/Page";
 import { useViewer } from "@/components/customer/Viewer";
 
 export default function AccountPage() {
-  const router = useRouter();
   const toast = useToast();
   const viewer = useViewer();
   const { addresses, loaded, reload } = useAddresses();
@@ -35,8 +33,7 @@ export default function AccountPage() {
 
   async function logout() {
     await supabaseBrowser().auth.signOut();
-    router.replace("/");
-    router.refresh();
+    window.location.replace("/");
   }
 
   const links = [

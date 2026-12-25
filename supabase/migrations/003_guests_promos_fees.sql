@@ -93,10 +93,12 @@ revoke execute on function public.promo_discount(text, int) from public;
 grant execute on function public.promo_discount(text, int) to anon, authenticated;
 
 -- ---------- place_order v3: platform fee, minimum order, promo code ----
+-- p_total_seen is the total on the customer's screen: they are never charged a different one.
 drop function if exists public.place_order(uuid, jsonb, jsonb, payment_method, text);
 create or replace function public.place_order(
   p_restaurant_id uuid, p_address jsonb, p_items jsonb,
-  p_payment_method payment_method default 'cod', p_note text default '', p_promo_code text default null
+  p_payment_method payment_method default 'cod', p_note text default '', p_promo_code text default null,
+  p_total_seen int default null
 ) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare
@@ -104,6 +106,7 @@ declare
   v_set app_settings%rowtype;
   v_subtotal int := 0;
   v_discount int := 0;
+  v_total int;
   v_code text := nullif(upper(trim(coalesce(p_promo_code, ''))), '');
   v_order_id uuid;
   v_item jsonb;
@@ -141,9 +144,14 @@ begin
   end if;
   if v_code is not null then
     v_discount := public.promo_discount(v_code, v_subtotal);
-    -- The code moves to this order: an earlier one that was never paid gives it up
+    -- One promo order at a time: an earlier one that was never paid gives way to this one
     update orders set status = 'cancelled', payment_status = 'failed', updated_at = now()
-     where customer_id = auth.uid() and promo_code = v_code and status = 'pending_payment';
+     where customer_id = auth.uid() and promo_code is not null and status = 'pending_payment';
+  end if;
+
+  v_total := v_subtotal + v_set.delivery_fee + v_set.platform_fee - v_discount;
+  if p_total_seen is distinct from v_total and p_total_seen is not null then
+    raise exception 'The total is now Rs %. Check it, then order again', v_total;
   end if;
 
   insert into orders (customer_id, restaurant_id, status, subtotal, delivery_fee, platform_fee, discount, promo_code,
@@ -152,7 +160,7 @@ begin
   values (auth.uid(), p_restaurant_id,
           case when p_payment_method = 'cod' then 'placed'::order_status else 'pending_payment'::order_status end,
           v_subtotal, v_set.delivery_fee, v_set.platform_fee, v_discount, v_code,
-          v_subtotal + v_set.delivery_fee + v_set.platform_fee - v_discount,
+          v_total,
           v_rest.commission_rate, round(v_subtotal * v_rest.commission_rate / 100.0),
           p_payment_method, 'pending', left(coalesce(p_note, ''), 300),
           left(v_addr, 300), left(coalesce(trim(p_address->>'details'), ''), 200),
@@ -166,8 +174,8 @@ begin
 
   return v_order_id;
 end $$;
-revoke execute on function public.place_order(uuid, jsonb, jsonb, payment_method, text, text) from public, anon;
-grant execute on function public.place_order(uuid, jsonb, jsonb, payment_method, text, text) to authenticated;
+revoke execute on function public.place_order(uuid, jsonb, jsonb, payment_method, text, text, int) from public, anon;
+grant execute on function public.place_order(uuid, jsonb, jsonb, payment_method, text, text, int) to authenticated;
 
 -- A wallet order that was never paid can be dropped by its customer
 create or replace function public.cancel_unpaid_order(p_order_id uuid) returns void
@@ -179,6 +187,35 @@ begin
 end $$;
 revoke execute on function public.cancel_unpaid_order(uuid) from public, anon;
 grant execute on function public.cancel_unpaid_order(uuid) to authenticated;
+
+-- SANDBOX ONLY (see schema.sql). Now also refuses a late payment: the kitchen may have closed,
+-- prices may have changed, or the promo code may have been used on another order.
+-- With a real gateway, make these checks before sending the customer to pay.
+create or replace function public.sandbox_confirm_payment(p_order_id uuid, p_success boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_order orders%rowtype;
+begin
+  if (select payments_mode from app_settings where id = 1) <> 'sandbox' then
+    raise exception 'Sandbox payments are disabled';
+  end if;
+  perform 1 from profiles where id = auth.uid() for update;  -- one at a time, like place_order
+  select * into v_order from orders where id = p_order_id for update;
+  if not found or v_order.customer_id is distinct from auth.uid() then raise exception 'Order not found'; end if;
+  if v_order.status <> 'pending_payment' then raise exception 'Order is not waiting for payment'; end if;
+
+  if p_success then
+    if v_order.created_at < now() - interval '30 minutes' then
+      raise exception 'This order wasn''t paid within 30 minutes. Please order again';
+    end if;
+    if not exists (select 1 from restaurants where id = v_order.restaurant_id and is_active and is_open) then
+      raise exception 'Restaurant is closed right now';
+    end if;
+    if v_order.promo_code is not null then perform public.promo_discount(v_order.promo_code, v_order.subtotal); end if;
+    update orders set status = 'placed', payment_status = 'paid', updated_at = now() where id = p_order_id;
+  else
+    update orders set status = 'cancelled', payment_status = 'failed', updated_at = now() where id = p_order_id;
+  end if;
+end $$;
 
 -- ---------- Rider ratings ----------------------------------------------
 alter table public.profiles

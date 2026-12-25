@@ -6,7 +6,7 @@ import { Banknote, Check, MapPin, Plus, ShoppingBag, Smartphone } from "lucide-r
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { PaymentMethod } from "@/lib/types";
 import { errMsg, PAYMENT_LABEL, pkr } from "@/lib/format";
-import { useCart } from "@/components/Cart";
+import { useCart, useFreshCart } from "@/components/Cart";
 import { useAddresses } from "@/components/Addresses";
 import { useToast } from "@/components/Toast";
 import { Empty } from "@/components/Empty";
@@ -25,7 +25,8 @@ const NEW_ADDRESS = "/customer/address/new?return=/customer/checkout";
 export default function CheckoutPage() {
   const router = useRouter();
   const toast = useToast();
-  const { cart, ready, clear, totals, promo, count, missing } = useCart();
+  const { cart, ready, clear, totals, settled, promo, count, problem, offline, refresh } = useCart();
+  useFreshCart();
   const { addresses, selected, select, loaded } = useAddresses();
   const { settings } = useSettings();
   const [method, setMethod] = useState<PaymentMethod>("cod");
@@ -42,7 +43,7 @@ export default function CheckoutPage() {
     );
 
   async function placeOrder() {
-    if (!cart) return;
+    if (!cart || !totals) return;
     if (!selected) return toast("Add a delivery address first", "error");
     setBusy(true);
     const { data, error } = await supabaseBrowser().rpc("place_order", {
@@ -52,9 +53,11 @@ export default function CheckoutPage() {
       p_payment_method: method,
       p_note: note,
       p_promo_code: totals.discount > 0 ? promo?.code : null,
+      p_total_seen: totals.total,
     });
     if (error) {
       setBusy(false);
+      refresh(); // show what changed: a price, the promo code, a dish that sold out
       return toast(errMsg(error), "error");
     }
     const orderId = data as string;
@@ -123,9 +126,16 @@ export default function CheckoutPage() {
           {promo?.error && <p role="alert" className="mt-3 text-sm text-red">{promo.code}: {promo.error}</p>}
         </section>
 
-        <button className="btn-primary min-h-[58px] w-full text-base" disabled={busy || !selected || missing > 0} onClick={placeOrder}>
-          {busy ? "Placing order…" : !selected ? "Add an address to order" : missing > 0 ? `Add ${pkr(missing)} more to order` : method === "cod" ? `Place order · ${pkr(totals.total)}` : `Pay ${pkr(totals.total)} with ${PAYMENT_LABEL[method]}`}
-        </button>
+        <div className="space-y-3">
+          {(problem || offline) && (
+            <p role="alert" className="rounded-xl bg-warn-light px-4 py-3 text-sm font-medium text-warn">
+              {problem ?? <>We couldn&apos;t work out your total. Check your internet, then <button onClick={refresh} className="font-bold underline underline-offset-2">try again</button>.</>}
+            </p>
+          )}
+          <button className="btn-primary min-h-[58px] w-full text-base" disabled={busy || !selected || !!problem || !totals || !settled} onClick={placeOrder}>
+            {busy ? "Placing order…" : !selected ? "Add an address to order" : !totals || !settled ? "Checking your total…" : method === "cod" ? `Place order · ${pkr(totals.total)}` : `Pay ${pkr(totals.total)} with ${PAYMENT_LABEL[method]}`}
+          </button>
+        </div>
       </div>
     </Page>
   );

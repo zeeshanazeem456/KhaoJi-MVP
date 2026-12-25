@@ -6,6 +6,7 @@ import { deliveryPlace, ORDER_SELECT, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, pkr, 
 import { useLiveOrders } from "@/hooks/useLiveOrders";
 import { useOrderAction } from "@/hooks/useOrderAction";
 import { StatusBadge } from "@/components/StatusBadge";
+import { OfflineNote } from "@/components/OfflineNote";
 import { OrderItemsList } from "@/components/OrderItemsList";
 
 const FILTERS: { id: string; label: string; statuses?: OrderStatus[] }[] = [
@@ -34,15 +35,16 @@ export default function AdminOrdersPage() {
   const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabaseBrowser()
+    const { data, error } = await supabaseBrowser()
       .from("orders")
       .select(ORDER_SELECT)
       .neq("status", "pending_payment")
       .order("created_at", { ascending: false })
       .limit(200);
-    return (data as OrderFull[]) ?? [];
+    if (error) throw error;
+    return data as unknown as OrderFull[];
   }, []);
-  const { orders, refresh } = useLiveOrders("admin", load, { pollMs: 15000 });
+  const { orders, failed, refresh } = useLiveOrders("admin", load, { pollMs: 15000 });
   const { run, busy } = useOrderAction(refresh);
 
   useEffect(() => {
@@ -77,6 +79,7 @@ export default function AdminOrdersPage() {
         ))}
       </div>
 
+      {failed && <OfflineNote>No connection. This list is out of date until the internet is back.</OfflineNote>}
       <div className="card divide-y divide-line">
         {shown.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No orders here.</p>}
         {shown.map((o) => {

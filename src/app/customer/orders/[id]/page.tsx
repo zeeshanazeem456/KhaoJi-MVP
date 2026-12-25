@@ -6,16 +6,18 @@ import { useCallback, useState } from "react";
 import { Bike, Check, ChefHat, Hourglass, MapPin, MessageCircleMore, Phone, ShoppingBag, type LucideIcon } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { OrderFull } from "@/lib/types";
-import { deliveryPlace, errMsg, FLOW, km, ORDER_SELECT, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, pkr, timeOf, whatsappUrl } from "@/lib/format";
+import { deliveryPlace, errMsg, FLOW, km, ORDER_SELECT, paidTooLate, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, pkr, timeOf, whatsappUrl } from "@/lib/format";
 import { useFees } from "@/hooks/useFees";
 import { useLiveOrders } from "@/hooks/useLiveOrders";
 import { useOrderAction } from "@/hooks/useOrderAction";
 import { Empty } from "@/components/Empty";
+import { OfflineNote } from "@/components/OfflineNote";
 import { OrderItemsList } from "@/components/OrderItemsList";
 import { RiderAvatar } from "@/components/RiderAvatar";
 import { Sheet } from "@/components/Sheet";
 import { Rating } from "@/components/Stars";
 import { useToast } from "@/components/Toast";
+import { LoadFailed } from "@/components/customer/LoadFailed";
 import { Page } from "@/components/customer/Page";
 import { RateOrder } from "@/components/customer/RateOrder";
 import type { MapPoint } from "@/components/Map";
@@ -38,9 +40,16 @@ function steps(o: OrderFull): Step[] {
   ];
 }
 
+/** The rider's position, unless their phone has gone quiet and it could be long out of date. */
+function riderAt(o: OrderFull) {
+  const fresh = o.rider_seen_at && Date.now() - new Date(o.rider_seen_at).getTime() < 2 * 60000;
+  return fresh && o.rider_lat != null && o.rider_lng != null ? { lat: o.rider_lat, lng: o.rider_lng } : null;
+}
+
 /** "5 min away": from the rider's position when we have it, otherwise from the usual delivery time. */
 function minutesAway(o: OrderFull) {
-  const left = km({ lat: o.rider_lat, lng: o.rider_lng }, { lat: o.delivery_lat, lng: o.delivery_lng });
+  const rider = riderAt(o);
+  const left = rider && km(rider, { lat: o.delivery_lat, lng: o.delivery_lng });
   // About 25 km/h through city streets, which run longer than a straight line
   const mins = left != null ? Math.ceil((left * 1.3 * 60) / 25) : Math.round((etaOf(o).getTime() - Date.now()) / 60000);
   return mins >= 1 ? `${left == null ? "About " : ""}${mins} min away` : "Arriving any minute";
@@ -51,27 +60,30 @@ export default function TrackOrderPage() {
   const toast = useToast();
   const [help, setHelp] = useState(false);
   const load = useCallback(async () => {
-    const { data } = await supabaseBrowser().from("orders").select(ORDER_SELECT).eq("id", id);
-    return (data as OrderFull[]) ?? [];
+    const { data, error } = await supabaseBrowser().from("orders").select(ORDER_SELECT).eq("id", id);
+    if (error) throw error;
+    return data as unknown as OrderFull[];
   }, [id]);
-  const { orders, loading, refresh } = useLiveOrders(`track-${id}`, load, { filter: `id=eq.${id}`, pollMs: 15000 });
+  const { orders, loading, failed, refresh } = useLiveOrders(`track-${id}`, load, { filter: `id=eq.${id}`, pollMs: 15000 });
   const { run, busy } = useOrderAction(refresh);
   const o = orders[0];
 
   if (loading || !o)
     return (
       <Page title="Order Tracking" back="/customer/orders">
-        {loading ? <div className="h-64 animate-pulse rounded-2xl bg-mist" role="status" aria-label="Loading order" /> : <Empty title="We couldn't find this order" action={<Link href="/customer/orders" className="btn-primary">My orders</Link>} />}
+        {loading ? <div className="h-64 animate-pulse rounded-2xl bg-mist" role="status" aria-label="Loading order" /> : failed ? <LoadFailed onRetry={refresh} /> : <Empty title="We couldn't find this order" action={<Link href="/customer/orders" className="btn-primary">My orders</Link>} />}
       </Page>
     );
 
   const unpaid = o.status === "pending_payment";
+  const tooLate = paidTooLate(o);
+  const rider = riderAt(o);
   const closed = o.status === "rejected" || o.status === "cancelled";
   const live = !closed && !unpaid;
   const showMap = live && o.status !== "delivered";
   const points: MapPoint[] = [];
   if (o.restaurant?.lat != null && o.restaurant?.lng != null) points.push({ lat: o.restaurant.lat, lng: o.restaurant.lng, kind: "restaurant", label: o.restaurant.name });
-  if (o.rider_lat != null && o.rider_lng != null) points.push({ lat: o.rider_lat, lng: o.rider_lng, kind: "rider", label: "Your rider" });
+  if (rider) points.push({ ...rider, kind: "rider", label: "Your rider" });
   if (o.delivery_lat != null && o.delivery_lng != null) points.push({ lat: o.delivery_lat, lng: o.delivery_lng, kind: "home", label: "Your address" });
 
   async function dropUnpaid() {
@@ -84,14 +96,17 @@ export default function TrackOrderPage() {
   const round = "flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-red text-red transition hover:bg-red-soft";
   return (
     <Page title="Order Tracking" back="/customer/orders" right={<button onClick={() => setHelp(true)} className="px-1 py-2 font-semibold text-red">Help</button>}>
+      {failed && live && <OfflineNote>No connection. This is the last update we got.</OfflineNote>}
       <div className="md:grid md:grid-cols-[minmax(0,420px)_1fr] md:gap-8">
         <div className="contents md:block md:space-y-6">
           {unpaid ? (
             <div className="mb-5 rounded-2xl bg-warn-light p-5">
-              <p className="font-semibold text-warn">Waiting for your payment</p>
-              <p className="mt-1 text-sm text-ink-muted">The restaurant gets this order once {pkr(o.total)} is paid with {PAYMENT_LABEL[o.payment_method]}.</p>
+              <p className="font-semibold text-warn">{tooLate ? "This order wasn't paid in time" : "Waiting for your payment"}</p>
+              <p className="mt-1 text-sm text-ink-muted">
+                {tooLate ? "It never reached the restaurant and nothing was charged. You can order again whenever you like." : `The restaurant gets this order once ${pkr(o.total)} is paid with ${PAYMENT_LABEL[o.payment_method]}.`}
+              </p>
               <div className="mt-4 flex gap-2">
-                <Link href={`/customer/pay/${o.id}`} className="btn-primary flex-1">Pay now</Link>
+                <Link href={tooLate ? `/customer/r/${o.restaurant_id}` : `/customer/pay/${o.id}`} className="btn-primary flex-1">{tooLate ? "Order again" : "Pay now"}</Link>
                 <button onClick={dropUnpaid} className="btn-secondary">Cancel order</button>
               </div>
             </div>
@@ -172,7 +187,7 @@ export default function TrackOrderPage() {
 }
 
 function HelpSheet({ open, onClose, order: o, busy, onCancel }: { open: boolean; onClose: () => void; order: OrderFull; busy: boolean; onCancel: () => Promise<boolean> }) {
-  const fees = useFees();
+  const { data: fees } = useFees();
   const over = ["delivered", "cancelled", "rejected"].includes(o.status);
   const row = "flex min-h-[56px] items-center gap-3 rounded-xl border border-line px-4 font-semibold transition hover:bg-mist";
   return (
@@ -200,7 +215,9 @@ function HelpSheet({ open, onClose, order: o, busy, onCancel }: { open: boolean;
               ? o.status === "delivered"
                 ? "Something wrong with the food? Tell us in the rating box on this page."
                 : "This order is closed. You can order again from My orders."
-              : "The restaurant has already accepted this order, so it can't be cancelled from here any more."}
+              : o.status === "pending_payment"
+                ? "This order hasn't been paid, so the restaurant hasn't seen it yet. You can cancel it on this page."
+                : "The restaurant has already accepted this order, so it can't be cancelled from here any more."}
           </p>
         )}
       </div>

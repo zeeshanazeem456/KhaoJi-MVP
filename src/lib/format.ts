@@ -55,8 +55,9 @@ export function timeAgo(iso: string) {
 
 /** Turns a Supabase/Postgres error into a short message for the user. */
 export function errMsg(e: unknown) {
-  if (e && typeof e === "object" && "message" in e) return String((e as { message: string }).message);
-  return "Something went wrong";
+  const text = e && typeof e === "object" && "message" in e ? String((e as { message: string }).message) : "";
+  if (/failed to fetch|load failed|networkerror/i.test(text)) return "We couldn't reach KhaoJi. Check your internet and try again.";
+  return text || "Something went wrong";
 }
 
 /** Select string for orders with everything the screens show. */
@@ -97,5 +98,8 @@ export const directionsUrl = (lat: number | null, lng: number | null, text?: str
     ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(text ?? "")}`;
 
-/** Only lets redirects stay on this site. */
-export const safePath = (path: string | null | undefined) => (path && /^\/(?![/\\])/.test(path) ? path : "/");
+/** Only lets redirects stay on this site. Browsers skip tabs and line breaks in links, so those are refused too. */
+export const safePath = (path: string | null | undefined) => (path && /^\/(?![/\\])[^\x00-\x1f]*$/.test(path) ? path : "/");
+
+/** A wallet order can be paid for 30 minutes (the database checks this too). */
+export const paidTooLate = (o: { status: OrderStatus; created_at: string }) => o.status === "pending_payment" && Date.now() - new Date(o.created_at).getTime() > 30 * 60000;

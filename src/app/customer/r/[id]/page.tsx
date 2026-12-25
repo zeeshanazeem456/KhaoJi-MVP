@@ -21,6 +21,7 @@ import { CartBar } from "@/components/customer/CartBar";
 import { CartPanel } from "@/components/customer/CartPanel";
 import { LoadFailed } from "@/components/customer/LoadFailed";
 import { Tags } from "@/components/customer/RestaurantCards";
+import { cameFrom } from "@/components/customer/ShopShell";
 
 const RouteMap = dynamic(() => import("@/components/Map").then((m) => m.RouteMap), { ssr: false, loading: () => <div className="h-56 animate-pulse rounded-2xl bg-mist" /> });
 
@@ -31,7 +32,7 @@ export default function RestaurantPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
-  const fees = useFees();
+  const { data: fees } = useFees();
   const { cart } = useCart();
   const [tab, setTab] = useState<(typeof TABS)[number]>("Menu");
   const [query, setQuery] = useState<string | null>(null); // null: search is closed
@@ -54,6 +55,12 @@ export default function RestaurantPage() {
     );
   }
   const { rest, items } = data;
+
+  // Back to the list they came from. Coming from the cart, that would only lead back to the cart.
+  function goBack() {
+    if (/^\/$|^\/customer\/(restaurants|offers|orders|account)/.test(cameFrom() ?? "")) router.back();
+    else router.push("/customer/restaurants");
+  }
 
   async function share() {
     const link = { title: rest.name, text: `Order from ${rest.name} on KhaoJi`, url: window.location.href };
@@ -79,7 +86,7 @@ export default function RestaurantPage() {
         <FoodImage src={coverOf(rest)} alt="" icon={cuisineIcon(rest.cuisine)} className="h-full w-full" rounded="" iconSize={64} eager />
         <div aria-hidden className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-ink/45 to-transparent md:hidden" />
         <div className="absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] flex items-center gap-3 md:hidden">
-          <button onClick={() => (window.history.length > 1 ? router.back() : router.push("/customer/restaurants"))} aria-label="Go back" className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-red shadow-card">
+          <button onClick={goBack} aria-label="Go back" className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-red shadow-card">
             <ArrowLeft size={22} aria-hidden />
           </button>
           <button onClick={() => { setTab("Menu"); setQuery(query === null ? "" : null); }} aria-label="Search this menu" className="ml-auto flex h-11 w-11 items-center justify-center text-white drop-shadow">
@@ -189,7 +196,7 @@ function Menu({ rest, items, query, setQuery }: { rest: PublicRestaurant; items:
         </ul>
       </nav>
 
-      <div className="min-w-0 flex-1 px-4 pb-28 pt-4 md:p-0 md:pb-10">
+      <div className="min-w-0 flex-1 px-4 pb-10 pt-4 md:p-0 md:pb-10">
         {query !== null && (
           <div className="relative mb-4">
             <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden />

@@ -9,6 +9,7 @@ import { useOrderAction } from "@/hooks/useOrderAction";
 import { useSettings } from "@/hooks/useSettings";
 import { useShareLocation } from "@/hooks/useShareLocation";
 import { StatusBadge } from "@/components/StatusBadge";
+import { OfflineNote } from "@/components/OfflineNote";
 import { OrderItemsList } from "@/components/OrderItemsList";
 import { Empty } from "@/components/Empty";
 import { useToast } from "@/components/Toast";
@@ -31,15 +32,16 @@ export default function RiderHomePage() {
   }, []);
 
   const load = useCallback(async () => {
-    const { data } = await supabaseBrowser()
+    const { data, error } = await supabaseBrowser()
       .from("orders")
       .select(ORDER_SELECT)
       .in("status", ["preparing", "ready", "picked_up"])
       .order("created_at", { ascending: true });
-    return (data as OrderFull[]) ?? [];
+    if (error) throw error;
+    return data as unknown as OrderFull[];
   }, []);
 
-  const { orders, refresh } = useLiveOrders("rider", load, {
+  const { orders, failed, refresh } = useLiveOrders("rider", load, {
     pollMs: 10000,
     enabled: !!me,
     onNew: (o) => {
@@ -87,6 +89,7 @@ export default function RiderHomePage() {
         </span>
       </button>
 
+      {failed && <OfflineNote>No connection. New deliveries won't show here until the internet is back.</OfflineNote>}
       {settings && (
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="rounded-2xl bg-warn-light p-3">

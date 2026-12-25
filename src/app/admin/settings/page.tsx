@@ -38,8 +38,9 @@ export default function SettingsPage() {
           <>
             {NUM_FIELDS.map((f) => (
               <div key={f.key}>
-                <label className="label">{f.label}</label>
+                <label htmlFor={f.key} className="label">{f.label}</label>
                 <input
+                  id={f.key}
                   className="input"
                   type="number"
                   min={0}
@@ -50,12 +51,12 @@ export default function SettingsPage() {
             ))}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label">Peak hours start</label>
-                <input className="input" type="time" value={settings.peak_start.slice(0, 5)} onChange={(e) => setSettings({ ...settings, peak_start: e.target.value })} />
+                <label htmlFor="peak_start" className="label">Peak hours start</label>
+                <input id="peak_start" className="input" type="time" value={settings.peak_start.slice(0, 5)} onChange={(e) => setSettings({ ...settings, peak_start: e.target.value })} />
               </div>
               <div>
-                <label className="label">Peak hours end</label>
-                <input className="input" type="time" value={settings.peak_end.slice(0, 5)} onChange={(e) => setSettings({ ...settings, peak_end: e.target.value })} />
+                <label htmlFor="peak_end" className="label">Peak hours end</label>
+                <input id="peak_end" className="input" type="time" value={settings.peak_end.slice(0, 5)} onChange={(e) => setSettings({ ...settings, peak_end: e.target.value })} />
               </div>
             </div>
             <div>

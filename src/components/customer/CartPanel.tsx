@@ -3,13 +3,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, ChevronRight, Minus, Percent, Plus, ShoppingBag, Trash2, UtensilsCrossed, X } from "lucide-react";
 import { pkr } from "@/lib/format";
-import { useCart, type CartLine } from "@/components/Cart";
+import { useCart, useFreshCart, type CartLine } from "@/components/Cart";
 import { FoodImage } from "@/components/FoodImage";
 import { PromoSheet } from "./PromoSheet";
 
 /** The basket: lines, promo code, totals and checkout. `side` is the desktop card beside a menu. */
 export function CartPanel({ side = false }: { side?: boolean }) {
-  const { cart, ready, missing } = useCart();
+  const { cart, ready, problem } = useCart();
+  useFreshCart();
 
   if (!ready) return <div className="h-40 animate-pulse rounded-2xl bg-mist" role="status" aria-label="Loading your cart" />;
   if (!cart || cart.lines.length === 0) {
@@ -42,10 +43,8 @@ export function CartPanel({ side = false }: { side?: boolean }) {
         <Totals />
       </div>
 
-      {missing > 0 ? (
-        <p role="status" className="mt-5 rounded-xl bg-warn-light px-4 py-3 text-sm font-medium text-warn">
-          Add {pkr(missing)} more to order. The minimum at {cart.restaurant_name} is {pkr(cart.min_order ?? 0)}.
-        </p>
+      {problem ? (
+        <p role="status" className="mt-5 rounded-xl bg-warn-light px-4 py-3 text-sm font-medium text-warn">{problem}</p>
       ) : (
         <Link href="/customer/checkout" className={`btn-primary w-full text-base ${side ? "mt-5 min-h-[54px]" : "mt-7 min-h-[58px]"}`}>
           Proceed to Checkout <ArrowRight size={20} aria-hidden />
@@ -106,7 +105,7 @@ function PromoRow() {
           {promo ? (
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{promo.code}</span>
-              <span className={`block text-xs ${promo.error ? "text-red" : "text-ok"}`}>{promo.error ?? `You save ${pkr(totals.discount)}`}</span>
+              <span className={`block text-xs ${promo.error ? "text-red" : "text-ok"}`}>{promo.error ?? (totals?.discount ? `You save ${pkr(totals.discount)}` : "Checking…")}</span>
             </span>
           ) : (
             <span className="flex-1 text-ink-muted">Apply Promo Code</span>
@@ -133,12 +132,12 @@ export function Totals() {
   return (
     <dl className="space-y-2.5 text-[15px]">
       {row("Subtotal", pkr(subtotal), "[&>dt]:text-ink")}
-      {row("Delivery Fee", pkr(totals.delivery))}
-      {totals.platform > 0 && row("Platform Fee", pkr(totals.platform))}
-      {totals.discount > 0 && row(`Promo ${promo?.code ?? ""}`, `− ${pkr(totals.discount)}`, "[&>dd]:text-ok")}
+      {row("Delivery Fee", totals ? pkr(totals.delivery) : "…")}
+      {!!totals?.platform && row("Platform Fee", pkr(totals.platform))}
+      {!!totals?.discount && row(`Promo ${promo?.code ?? ""}`, `− ${pkr(totals.discount)}`, "[&>dd]:text-ok")}
       <div className="!mt-4 flex items-center justify-between border-t border-line pt-4 font-bold">
         <dt className="text-lg">Total</dt>
-        <dd className="text-2xl text-red tabular-nums">{pkr(totals.total)}</dd>
+        <dd className="text-2xl text-red tabular-nums">{totals ? pkr(totals.total) : "…"}</dd>
       </div>
     </dl>
   );

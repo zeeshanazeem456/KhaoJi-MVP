@@ -68,7 +68,7 @@ export function PromoCodes() {
       <p className="text-sm text-ink-muted">KhaoJi pays for these discounts. Restaurants still earn on the full food price.</p>
 
       {adding && (
-        <form onSubmit={add} className="grid grid-cols-2 gap-3 rounded-2xl bg-mist p-4">
+        <form onSubmit={add} className="grid grid-cols-2 gap-3 rounded-2xl border border-line p-4">
           <div>
             <label htmlFor="p-code" className="label">Code</label>
             <input id="p-code" className="input uppercase placeholder:normal-case" required placeholder="EIDMUBARAK" value={form.code} onChange={set("code")} />

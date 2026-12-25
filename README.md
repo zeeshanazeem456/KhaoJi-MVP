@@ -109,7 +109,8 @@ To test on a phone on the same Wi-Fi, run `npm run dev -- -H 0.0.0.0` and open `
 - Riders can grab an order once it's **preparing** or **ready**, and the first rider to accept gets it.
 - Wallet orders start as `pending_payment` and only reach the restaurant after payment succeeds.
 - Orders can only be changed through the database functions `place_order` and `order_action`. Those functions check who you are and whether the step is allowed, and they read prices, fees and promo codes from the database, so a user can't edit prices or skip steps from the browser.
-- A wallet order that was never paid can be paid or cancelled from its tracking page. The cart is kept until the payment goes through.
+- A wallet order that was never paid can be paid for 30 minutes, or cancelled, from its tracking page. The cart is kept until the payment goes through.
+- The app sends the total the customer saw with every order. If a price, fee or promo code changed in the meantime, the database refuses the order and the customer sees the new total first.
 
 ### Security (Row Level Security)
 Every table has RLS. Customers see only their own orders, restaurants see only theirs, and riders see their own deliveries plus open ones. Users can't change their own role or approval status, and restaurants can't change their own commission.
@@ -150,8 +151,9 @@ src/middleware.ts        which pages need a login
 Wallet payments are **simulated** right now (`app_settings.payments_mode = 'sandbox'`). To make them real:
 1. Get merchant accounts from JazzCash and Easypaisa, or use a gateway that supports both.
 2. Write a server-side endpoint (a Supabase Edge Function or a Next.js route handler) that creates the payment, redirects to the wallet, and **verifies the signed callback**. Secret keys go only there, never in the browser.
-3. In that callback, set the order to `status = 'placed', payment_status = 'paid'` using the service role.
-4. Set `payments_mode = 'live'`, which turns off the sandbox function.
+3. Before sending the customer to the wallet, make the same checks as `sandbox_confirm_payment` in migration 003: the order is under 30 minutes old, the restaurant is open and the promo code is still valid.
+4. In that callback, set the order to `status = 'placed', payment_status = 'paid'` using the service role.
+5. Set `payments_mode = 'live'`, which turns off the sandbox function.
 
 ## 7. Known MVP limits
 - If `seed.sql` fails on the demo accounts (Supabase can change its auth tables), sign up the accounts through the app instead, then approve them in Admin.

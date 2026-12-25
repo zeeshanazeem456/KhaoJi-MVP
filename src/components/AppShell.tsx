@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Bike, LayoutDashboard, LogOut, Receipt, Settings, Users, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Role } from "@/lib/types";
@@ -33,14 +33,12 @@ const ROLE_TAG: Record<PartnerRole, string> = { restaurant: "Restaurant", rider:
 /** Header and bottom bar for restaurants, riders and admins. Shoppers get ShopShell. */
 export function AppShell({ role, name, wide = false, children }: { role: PartnerRole; name: string; wide?: boolean; children: React.ReactNode }) {
   const path = usePathname();
-  const router = useRouter();
   const width = wide ? "max-w-6xl" : "max-w-xl";
   const active = (n: NavItem) => (n.exact ? path === n.href : path.startsWith(n.href));
 
   async function logout() {
     await supabaseBrowser().auth.signOut();
-    router.replace("/login");
-    router.refresh();
+    window.location.replace("/login");
   }
 
   return (

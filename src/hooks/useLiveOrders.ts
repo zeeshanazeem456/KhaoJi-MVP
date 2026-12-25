@@ -5,7 +5,8 @@ import type { OrderFull } from "@/lib/types";
 
 /**
  * Loads orders and keeps them live.
- * - `load` runs the query (RLS decides what this user can see).
+ * - `load` runs the query (RLS decides what this user can see). It should throw when the request fails:
+ *   the last orders then stay on screen and `failed` turns true until a reload works.
  * - `filter` narrows the realtime subscription, e.g. "restaurant_id=eq.<id>".
  * Any change on a matching order triggers a reload. A slow poll is a safety net
  * for changes realtime can't deliver (e.g. a rider losing sight of an order another rider took).
@@ -18,6 +19,7 @@ export function useLiveOrders(
   const { filter, pollMs = 20000, onNew, enabled = true } = opts;
   const [orders, setOrders] = useState<OrderFull[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const loadRef = useRef(load);
   const onNewRef = useRef(onNew);
   const seen = useRef<Set<string> | null>(null);
@@ -32,6 +34,9 @@ export function useLiveOrders(
       }
       seen.current = new Set(data.map((o) => o.id));
       setOrders(data);
+      setFailed(false);
+    } catch {
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -48,13 +53,15 @@ export function useLiveOrders(
       )
       .subscribe();
     const t = setInterval(refresh, pollMs);
+    window.addEventListener("online", refresh);
     return () => {
       clearInterval(t);
+      window.removeEventListener("online", refresh);
       supabase.removeChannel(channel);
     };
   }, [key, filter, pollMs, refresh, enabled]);
 
-  return { orders, loading, refresh };
+  return { orders, loading, failed, refresh };
 }
 
 /** Short beep for new-order alerts (no audio file needed). */

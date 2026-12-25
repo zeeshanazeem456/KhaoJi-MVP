@@ -1,11 +1,12 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Order } from "@/lib/types";
-import { errMsg, PAYMENT_LABEL, pkr } from "@/lib/format";
+import { errMsg, paidTooLate, PAYMENT_LABEL, pkr } from "@/lib/format";
 import { useCart } from "@/components/Cart";
 import { useToast } from "@/components/Toast";
+import { LoadFailed } from "@/components/customer/LoadFailed";
 import { Page } from "@/components/customer/Page";
 
 /**
@@ -19,16 +20,23 @@ export default function PayPage() {
   const toast = useToast();
   const { cart, clear } = useCart();
   const [order, setOrder] = useState<Order | null>(null);
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    supabaseBrowser().from("orders").select("*").eq("id", id).single().then(({ data }) => setOrder(data as Order));
+  const load = useCallback(async () => {
+    const { data, error } = await supabaseBrowser().from("orders").select("*").eq("id", id).single();
+    setFailed(!!error);
+    if (data) setOrder(data as Order);
   }, [id]);
-
-  // Already paid (or not a wallet order): go to tracking
   useEffect(() => {
-    if (order && order.status !== "pending_payment") router.replace(`/customer/orders/${id}`);
-  }, [order, id, router]);
+    load();
+  }, [load]);
+
+  // Already paid, too late, or not a wallet order: go to tracking
+  const payable = !!order && order.status === "pending_payment" && !paidTooLate(order);
+  useEffect(() => {
+    if (order && !payable) router.replace(`/customer/orders/${id}`);
+  }, [order, payable, id, router]);
 
   async function confirm(success: boolean) {
     setBusy(true);
@@ -44,8 +52,12 @@ export default function PayPage() {
     router.replace(cart ? "/customer/checkout" : `/customer/orders/${id}`);
   }
 
-  if (!order || order.status !== "pending_payment")
-    return <Page title="Payment" back={`/customer/orders/${id}`} narrow><div className="h-48 animate-pulse rounded-3xl bg-mist" role="status" aria-label="Loading" /></Page>;
+  if (!payable)
+    return (
+      <Page title="Payment" back={`/customer/orders/${id}`} narrow>
+        {failed && !order ? <LoadFailed onRetry={load} /> : <div className="h-48 animate-pulse rounded-3xl bg-mist" role="status" aria-label="Loading" />}
+      </Page>
+    );
 
   const wallet = PAYMENT_LABEL[order.payment_method];
   return (

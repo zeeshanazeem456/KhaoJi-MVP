@@ -37,6 +37,7 @@ export function RouteMap({ points, className = "h-56" }: { points: MapPoint[]; c
   const key = points.map((p) => `${p.kind}:${p.lat},${p.lng}`).join("|");
   const kinds = points.map((p) => p.kind).join();
   const framed = useRef("");
+  const frame = useRef(() => {});
 
   // Redraws the pins when one moves. The view only jumps when a pin appears or leaves.
   useEffect(() => {
@@ -55,10 +56,13 @@ export function RouteMap({ points, className = "h-56" }: { points: MapPoint[]; c
         Lf.circleMarker([p.lat, p.lng], { radius: 5, color: "#fff", weight: 2, fillColor: RED, fillOpacity: 1 }).addTo(layer);
         Lf.marker([p.lat, p.lng], { icon: makeIcon(Lf, p.kind), title: p.label, alt: p.label }).addTo(layer);
       });
+      frame.current = () => {
+        if (path.length > 1) map.current?.fitBounds(Lf.latLngBounds(path), { paddingTopLeft: [44, 64], paddingBottomRight: [44, 28] });
+        else map.current?.setView(path[0], 15);
+      };
       if (framed.current !== kinds) {
         framed.current = kinds;
-        if (path.length > 1) map.current.fitBounds(Lf.latLngBounds(path), { paddingTopLeft: [44, 64], paddingBottomRight: [44, 28] });
-        else map.current.setView(path[0], 15);
+        frame.current();
       }
     });
     return () => {
@@ -67,14 +71,21 @@ export function RouteMap({ points, className = "h-56" }: { points: MapPoint[]; c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  useEffect(
-    () => () => {
+  // The size changes when the phone is turned, or when a hidden map is shown
+  useEffect(() => {
+    const size = new ResizeObserver(() => {
+      if (!map.current || !el.current?.clientWidth) return;
+      map.current.invalidateSize();
+      frame.current();
+    });
+    size.observe(el.current!);
+    return () => {
+      size.disconnect();
       map.current?.remove();
       map.current = null;
       framed.current = "";
-    },
-    []
-  );
+    };
+  }, []);
 
   return <div ref={el} className={`isolate z-0 overflow-hidden rounded-2xl bg-[#EEF0EC] ${className}`} aria-label={`Map: ${points.map((p) => p.label).join(", ")}`} role="img" />;
 }

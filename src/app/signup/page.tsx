@@ -1,10 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 import { Bike, Store, UtensilsCrossed } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { safePath } from "@/lib/format";
+import { errMsg, safePath } from "@/lib/format";
 import { AuthCard } from "../AuthCard";
 
 type SignupRole = "customer" | "restaurant" | "rider";
@@ -16,7 +15,6 @@ const ROLES = [
 ];
 
 export default function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string; as?: string }> }) {
-  const router = useRouter();
   const params = use(searchParams);
   const next = safePath(params.next);
   const [role, setRole] = useState<SignupRole>(ROLES.find((r) => r.id === params.as)?.id ?? "customer");
@@ -43,14 +41,16 @@ export default function SignupPage({ searchParams }: { searchParams: Promise<{ n
         },
       },
     });
-    setBusy(false);
-    if (error) return setError(error.message);
+    if (error) {
+      setBusy(false);
+      return setError(/already registered/i.test(error.message) ? "That email already has an account. Log in with it, or use another email." : errMsg(error));
+    }
     if (!data.session) {
       // Email confirmation is switched on in Supabase
+      setBusy(false);
       return setInfo("Check your email to confirm your account, then log in.");
     }
-    router.replace(role === "customer" ? next : "/");
-    router.refresh();
+    window.location.replace(role === "customer" ? next : "/"); // a full load, so nothing prepared for a guest is shown
   }
 
   return (

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, ClipboardList, House, MapPin, Search, ShoppingBag, User, type LucideIcon } from "lucide-react";
 import { AddressProvider, useAddresses } from "@/components/Addresses";
 import { CartProvider, useCart } from "@/components/Cart";
@@ -10,9 +10,19 @@ import { Logo } from "@/components/Logo";
 import { AddressSheet } from "./AddressSheet";
 import { useViewer, ViewerProvider, type Viewer } from "./Viewer";
 
+let here: string | null = null;
+let before: string | null = null;
+/** The shop page that was open before this one, for back arrows. */
+export const cameFrom = () => before;
+
 /** Everything around the shop's pages: header and footer on desktop, bottom bar on phones. */
 export function ShopShell({ viewer, children }: { viewer: Viewer; children: React.ReactNode }) {
   const path = usePathname();
+  useEffect(() => {
+    if (path === here) return;
+    before = here;
+    here = path;
+  }, [path]);
   const bar = TABS.some((t) => t.href === path && t.bar) || ["/customer/offers", "/customer/about"].includes(path);
   return (
     <ViewerProvider value={viewer}>
